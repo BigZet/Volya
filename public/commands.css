@@ -1,0 +1,63 @@
+/* Команды появляются в окне чата только в локальной игре. */
+#modal .box.chat.pilotConsole{
+ position:absolute;bottom:clamp(14px,8.8vh,90px);left:var(--pad,24px);
+ width:600px;max-width:calc(100vw - 2 * var(--pad,24px));max-height:calc(91dvh - 24px);
+ padding:14px;gap:11px;border-radius:19px;overflow:hidden;
+ background:linear-gradient(130deg,#153732f5 0%,#0b2221f7 72%);
+ border:1px solid #b5ffed41;box-shadow:0 14px 48px #0006,inset 0 1px 0 #f0fffa0a;
+ backdrop-filter:blur(17px)
+}
+.pilotMenu{display:flex;flex-direction:column;min-height:0;gap:8px;color:var(--white);text-align:left}
+.pilotMenu header{display:flex;align-items:center;gap:9px;flex:none;min-width:0;padding-left:6px}
+.pilotMenu header>svg{color:var(--accent)}
+.pilotMenu header span{font:650 15px/1.2 Unbounded,sans-serif}
+.pilotMenu header small{margin-left:auto;color:var(--mint);font-size:12px;font-weight:750;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pilotMenu header .square{width:32px;height:32px;border-radius:10px;flex:none}
+.pilotMenu header .square svg{width:17px;height:17px}
+.pilotChoices{display:flex;flex-direction:column;gap:2px;overflow-y:auto;overscroll-behavior:contain;min-height:0;max-height:min(39vh,326px);scrollbar-width:thin;scrollbar-color:#699b90 transparent}
+.pilotChoices button{
+ display:grid;grid-template-columns:18px minmax(105px,auto) 1fr auto;gap:9px;align-items:center;
+ text-align:left;line-height:1.32;min-height:39px;padding:8px 11px;border-radius:9px;
+ background:transparent;color:var(--white);border:1px solid transparent;flex:none
+}
+.pilotChoices button:nth-child(odd){background:#d7ffef08}
+.pilotChoices button>svg{color:var(--mint)}
+.pilotChoices button b{font:700 14px/1.22 Consolas,monospace;color:var(--lemon);overflow-wrap:anywhere}
+.pilotChoices button span{font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.pilotChoices button em{justify-self:end;font-size:11px;color:var(--muted);font-style:normal;font-weight:700}
+.pilotChoices button:is(:hover,:focus-visible,.chosen){background:#64daba22;border-color:#82efd05a}
+.pilotChoices button.chosen{border-color:var(--accent);background:#ffd46c1d}
+.pilotChoices button.checked em{color:var(--mint)}
+.pilotNote,.pilotEmpty{padding:3px 6px;font-size:12px;line-height:1.45;font-weight:650;color:var(--muted);white-space:pre-wrap}
+.pilotNote.mistake{color:#ffad98}
+.pilotConsole #chat-form{flex:none;min-width:0}
+.pilotConsole #chat-form input{min-width:0;font-family:Consolas,monospace;font-size:16px}
+@media(max-width:630px){
+ #modal .box.chat.pilotConsole{bottom:10px;left:10px;max-height:calc(100dvh - 20px);max-width:calc(100vw - 20px);padding:10px;gap:6px}
+ .pilotChoices button{grid-template-columns:18px 1fr auto;gap:2px 8px;padding:7px 9px}
+ .pilotChoices button>svg{grid-row:1/3}
+ .pilotChoices button span{grid-area:2/2/3/4;font-size:12px}
+ .pilotChoices button em{grid-area:1/3/2/4}
+ .pilotNote{white-space:normal;font-size:11px}
+}
+@media(max-height:500px){
+ #modal .box.chat.pilotConsole{bottom:8px;max-height:calc(100dvh - 16px);padding:10px;gap:6px}
+ .pilotMenu{gap:4px}
+ .pilotChoices button{min-height:32px;padding-top:4px;padding-bottom:4px}
+ .pilotNote{white-space:normal;font-size:11px}
+}
+.pilotChapters{display:flex;gap:7px;flex:none}
+.pilotChapters button{
+ display:flex;flex:1;min-width:0;align-items:center;justify-content:center;gap:8px;
+ border:1px solid #89e8cd3a;border-radius:10px;padding:10px 6px;
+ background:#62ddb414;color:#acffe1;font:700 14px/1.3 Consolas,monospace
+}
+.pilotChapters button:is(:hover,:focus-visible){background:#76d9ba29;border-color:var(--mint);color:var(--white)}
+@media(max-width:544px){
+ .pilotChapters button{font-size:12px;padding:8px 1px}
+ .pilotChapters button svg{display:none}
+ .pilotChapters button:first-child{flex:1.32}
+}
+@media(max-height:500px){
+ .pilotChapters button{padding-block:5px}
+}

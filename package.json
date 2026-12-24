@@ -1,0 +1,20 @@
+{
+  "name": "na-volyu",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Кооперативное приключение для стаи попугаев",
+  "scripts": {
+    "build": "node build.cjs",
+    "start": "node server.cjs",
+    "test": "node tests/run.cjs",
+    "test:quick": "node tests/run.cjs --quick"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "three": "0.180.0",
+    "ws": "8.23.4",
+    "esbuild": "0.28.2"
+  }
+}

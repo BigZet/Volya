@@ -1,0 +1,69 @@
+#hud.atTill{opacity:0;pointer-events:none}
+#modal:has(.counterPane){justify-content:flex-start;padding-left:clamp(18px,4vw,88px);background:linear-gradient(90deg,#020f14a3,transparent 76%);backdrop-filter:none}
+#modal .box.counterPane{width:clamp(462px,43vw,618px);gap:14px;max-height:94dvh;padding:clamp(18px,2.14vw,32px);background:linear-gradient(139deg,#153834fa,#0e2324f5);backdrop-filter:blur(20px);border-color:#e9fff33d;border-radius:18px;box-shadow:0 7px 55px #0d161955}
+#modal .box.counterPane .close{top:20px;right:19px;width:39px;height:39px}
+.tillTop,.tillTop>b,.tillTabs,.tillTabs button,.goodsRow,.stockList .goodsRow i,.goodsRow b,.goodsRow>small,.plateItem,.smallDeal,.tillTo,.shopChoices button,.shopHats button,.priceRows button,.tillDue,.tillGood,.tillCoffer,.catMeters,.catMeters div,.priceRows span,.priceRows b,.priceRows small,.tillDue span,.fishPages header,.fishLine,.routeCounter,.routeCounter span{display:flex;align-items:center;gap:8px}
+.tillTop{justify-content:space-between;padding-right:52px}
+.tillTop h2{margin:5px 0 0;font:600 clamp(21px,2.07vw,32px)/1.25 Unbounded}
+.tillTop>b{font:600 17px Unbounded;color:var(--lemon);padding:8px 10px;border:1px solid #ffca6154;border-radius:12px;background:#503f2133;align-self:flex-start}
+.tillWords{padding:12px 14px;min-height:58px;background:#2e50496b;border-radius:11px;font:650 14px/1.51 Manrope;color:#f1f3de;border-left:3px solid #7fc6ba}
+.tillWords b{font-weight:900;margin-right:6px;color:#80e6d5}
+.tillWords.deal,.tillGood{color:#a7f5be}
+.tillWords.no{color:#ffbfaa;border-color:#f29672}
+.tillTabs,.tillTo{padding:4px;background:#00151375;border:1px solid #94beaf4a;border-radius:12px;gap:4px}
+.tillTabs button,.tillTo button{font:800 13px Manrope;padding:10px 6px;min-width:0;flex:1;justify-content:center;border-radius:8px;color:#cce8dd}
+.tillTabs button:hover,.tillTo button:hover,.shopChoices button:hover,.priceRows button:hover,.placed:hover{background:#ffffff12}
+.tillTabs .sel,.tillTo .sel{color:#fff6cf;background:#29554e}
+.stockList,.shopHats,.catOffer,.priceRows,.shopChoices{display:grid;gap:8px}
+.goodsRow,.shopHats button,.shopChoices button{width:100%;box-sizing:border-box;justify-content:flex-start;gap:12px;background:#4c7e710f;border:1px solid #94beaf48;padding:10px 12px;border-radius:14px;text-align:left}
+.goodsRow:hover,.shopHats button:hover{border-color:#ffe3a7;background:#ffd7840f}
+.goodsRow>span,.shopHats span,.shopChoices button>span,.priceRows button>span{flex:1}
+.goodsRow i,.scaleFish{background:#3660654a;height:42px;width:42px;justify-content:center;border-radius:11px;color:#8bd8cf}
+.goodsRow strong,.shopHats strong,.shopChoices button{font:800 15px/1.25 Manrope;color:ivory}
+.goodsRow>span small,.shopHats small,.fishLine small{font:600 12px/1.39 Manrope;color:#c4d4ce;display:block;margin-top:3px}
+.goodsRow>small,.priceRows small,.shopChoices small{font:700 13px Manrope;color:#acc3bf;gap:4px}
+.goodsRow b,.shopHats b{display:inline-flex;justify-content:center;align-items:center;gap:4px;font:600 14px Unbounded;min-width:69px;color:#fdd273;padding:11px 7px;border-radius:9px;background:#f4d58712}
+.shopHats{grid-template-columns:1fr}
+.shopHats i{display:block;width:75px;height:66px;background:url(art/shelf.webp);background-size:600% 300%;filter:drop-shadow(0 4px 6px #0003)}
+.counterPane button:disabled{opacity:.53;cursor:default}
+.counterPane p.shopLine,.tipLine{margin:0;font:650 13px/1.56 Manrope;color:#d7dfce}
+.shopLine strong{color:#fffce6}
+.shopChoices{grid-template-columns:repeat(2,1fr)}
+.shopChoices button{font-size:13px}
+.shopAlone{display:flex;flex-direction:column;align-items:center;gap:15px;padding:28px 9px;text-align:center;color:#e5eadf;font:700 14px/1.55 Manrope}
+.shopAlone strong{font:600 19px Unbounded;color:#ffdc8d}
+.catMeters{margin-top:4px}
+.catMeters div{flex:1;gap:5px;padding:8px 7px;background:#192c2f;border-radius:8px;font:700 12px Manrope;color:#b1c5be;white-space:nowrap}
+.catMeters b{margin-left:auto;color:#ffce6f;font-size:14px;font-weight:850}
+.catMeters div.balanced,.catMeters .balanced b{color:#98e8bb;background:#22403a}
+.plates{display:grid;gap:7px;grid-template-columns:repeat(5,minmax(0,1fr)) 42px;align-items:center}
+.plateItem,.clearPlate{justify-content:center;border:1px dashed #89b3a57d;border-radius:11px;color:#cae4da;background:#f1e9d704;min-height:48px}
+.plateItem.placed{color:#ffda90;background:#ffda7819;border:1px solid #eab8658c}
+.clearPlate{border-style:solid;min-height:40px}
+.priceRows{gap:2px}
+.priceRows button{background:#ffffff06;border:1px solid transparent;padding:8px 13px;text-align:left;border-radius:7px}
+.priceRows button>span{font:750 14px Manrope}
+.priceRows button b{font:800 14px Manrope;color:#bbe8d8;min-width:20%;justify-content:center}
+.priceRows button small{min-width:13%;justify-content:flex-end}
+.tillGood,.tillCoffer,.tillDue{flex-wrap:wrap;font:750 13px Manrope;padding:6px 0}
+.tillDue span,.tillCoffer span{font-size:12px;color:#ffdb8b;gap:5px}
+.tillCoffer button{margin-left:auto;font-size:13px;color:#9be6e0;text-decoration:underline}
+.smallDeal{margin-top:3px}
+.smallDeal .btn{padding:11px;flex:1;min-height:43px;font-size:14px}
+.smallDeal .btn.gold{flex:1.4}
+.tillFoot{font:600 11px/1.52 Manrope;color:#a9c1b9}
+.tipLine{background:#c3ac6520;padding:11px;border-radius:9px;color:#ffe195}
+.fishPages{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.routeCounter{background:#0317175e;border:1px solid var(--edge);padding:11px 17px;justify-content:space-between;border-radius:12px;font:700 14px Manrope;color:#f4e4ba;flex-wrap:wrap}
+.fishPages header{margin-bottom:7px;font:600 16px Unbounded;color:#a6e4d3}
+.fishLine{padding:9px 0;gap:12px;border-bottom:1px solid #9af2e51d}
+.fishLine article{flex:1}
+.fishLine section{text-align:right}
+.scaleFish{display:flex;align-items:center;color:#557a72}
+.fishLine b{font:750 14px Manrope}
+.hasFish .scaleFish{background:color-mix(in srgb,var(--shape),transparent 35%);color:#ffffde}
+.hasFish b{color:#ffe4a7}
+@media(max-height:900px){#modal .box.counterPane{gap:10px;padding:18px 21px}.goodsRow{padding:8px}.tillWords{padding:9px;font-size:13px}.catOffer{gap:6px}.priceRows button{padding:5px 11px}.plateItem{min-height:40px}.tillDue,.tillCoffer,.tillGood{padding:3px}.catMeters div{padding:5px 7px}}
+@media(max-height:732px){.box.counterPane .over{display:none}.tillWords{min-height:0;font-size:12px}.priceRows button{padding:3px 11px}.tillTabs button{padding:7px 4px}.smallDeal .btn{min-height:36px;padding:8px}}
+@media(max-width:760px){#modal:has(.counterPane){padding-left:4vw}#modal .box.counterPane{width:min(455px,92vw);padding:16px}.tillTabs button{font-size:11px}.tillTabs svg{display:none}.tillTop h2{font-size:19px}.priceRows button{padding:5px 8px}.fishPages{grid-template-columns:1fr}.shopChoices{grid-template-columns:1fr}}
+

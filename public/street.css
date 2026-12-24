@@ -1,0 +1,69 @@
+.yardHUD{position:absolute;z-index:4;left:clamp(16px,2.6vw,52px);top:clamp(16px,3.4vh,42px);width:clamp(268px,22.5vw,344px);background:linear-gradient(135deg,#162d2dee,#111e23df);backdrop-filter:blur(9px);border:1px solid #bff3db44;border-radius:17px;box-shadow:0 7px 16px #0002;padding:16px 18px;pointer-events:none;color:ivory}
+.yardHUD header,.yardPoints,.yardHUD footer{display:flex;gap:8px;align-items:center}
+.yardHUD header{color:var(--yard);font-size:14px}
+.yardHUD header b{font:600 15px Unbounded}
+.yardHUD time{margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:800}
+.yardHUD footer{font-size:12px;color:#d9e9e7;font-weight:700;margin-top:12px}
+.yardHUD footer kbd:nth-child(2){margin-left:6px}
+.yardPoints{font-size:13px;margin:14px 0 5px;gap:5px;justify-content:space-between}
+.yardPoints i,.yardPoints em{font-style:normal;font-size:11px;font-weight:800;color:#ffe3ab;white-space:nowrap}
+.yardPoints em{color:#ffb3a1}
+.yardHUD h3{margin:12px 0 5px;font:600 16px Unbounded}
+.yardHUD.yardReady h3{color:#83ffc9}
+.yardHUD p{font:700 13px/1.44 Manrope,sans-serif;color:#d8e5e0;margin:0;min-height:2.88em}
+.yardMeter{height:12px;border-radius:4px;margin-top:15px;background:#edf9e126;position:relative}
+.yardMeter i,.yardMeter b{position:absolute;top:0;bottom:0;left:0}
+.yardMeter i{background:linear-gradient(90deg,#55ba94,#99e9a6,#56ad92);border-radius:3px}
+.yardMeter b{width:4px;background:#fffee6;top:-3px;bottom:-3px;transform:translateX(-2px);box-shadow:0 0 4px #101a19;border-radius:3px}
+.pin.alarm{color:#ff8c7a;background:#641b16ea;border:1px solid currentColor}
+@media(max-width:960px),(max-height:580px){.yardHUD{transform-origin:top left;transform:scale(.84);left:13px;top:13px}}
+@media(max-height:460px){.yardHUD{transform:scale(.7)}}
+
+
+#hud.fishing :is(.hotkeys,#focus,#guideLine,#talent,#aim,#worldPins,.portraits,#profileQuick,.log){display:none!important}
+.quayHud{position:absolute;inset:0;color:#fffbe9;pointer-events:none;z-index:3;--river:#67e3d8;--amber:#ffcd6a;--risk:#ff9884}
+.quayHud.quayAlert{--river:#ff9978}
+.quayHud.quayOk{--river:#a8f48e}
+.outpost,.fishBattle,.quayCue span{background:linear-gradient(126deg,#102d32ed,#0e2228ea);box-shadow:0 8px 32px #011d2536;backdrop-filter:blur(12px);border:1px solid #cefff536;border-radius:18px}
+.outpost{position:absolute;top:clamp(16px,3.1vh,45px);left:clamp(16px,1.79vw,58px);width:clamp(277px,23.61vw,368px);overflow:hidden}
+.outpost header,.outpost footer,.shrimp,.quayBait,.trophySize,.quayRecord,.fishLead{display:flex;gap:9px;align-items:center}
+.outpost header{background:#3f7c7828;font:800 14px Manrope;padding:14px 17px;color:#93e5e0;border-bottom:1px solid #e4ffff22}
+.outpost header span{margin-left:auto;font-size:12px;font-weight:800;color:#ffefc0}
+.outpost footer{gap:6px;padding:12px 17px;color:#ecfeec;font:700 12px Manrope;flex-wrap:wrap;background:#17292766;border-top:1px solid #799b9638}
+.outpost footer kbd:not(:first-child){margin-left:8px}
+.quayBody{padding:15px 18px}
+.quayBody h2{font:600 24px/1.18 Unbounded;margin:5px 0 9px}
+.quayBody h3{font:600 16px/1.41 Unbounded;color:var(--river);margin:0 0 5px}
+.quayBody p{color:#e2f0e8;font:650 13px/1.53 Manrope;margin:0}
+.quayBody p.quayReason{margin-bottom:17px}
+.quayBait{background:#284e4dda;border-radius:10px;padding:10px 12px;margin-bottom:15px;color:#ffda77}
+.quayBait b{font:800 14px Manrope}
+.quayBait small{display:block;font:650 11px/1.45 Manrope;color:#d9eae0;margin-top:2px}
+.trophySize{font:700 24px Unbounded;color:#ffd271}
+.quayRecord{margin:11px 0 10px;font:800 12px Manrope;color:#a0f5ab}
+.shrimp{font:700 12px Manrope;color:#a8d7d2;margin-top:15px}
+.shrimp svg,.quayBait svg{flex-shrink:0}
+.quayFill,.lineStrain{height:11px;border-radius:4px;background:#30585c;margin:13px 0 7px;position:relative}
+.quayFill i{position:absolute;inset:0 auto 0 0;background:var(--river);border-radius:4px 0 0 4px}
+.quayFill b{position:absolute;inset:auto 0 0 auto;height:4px;background:var(--risk)}
+.fishBattle{position:absolute;bottom:4.2vh;left:50%;transform:translateX(-50%);width:min(530px,65vw);padding:15px 23px}
+.fishLead{font-size:13px;justify-content:space-between}
+.fishLead b{font:750 14px Manrope;color:ivory}
+.fishLead span{font:600 14px Unbounded;color:var(--river);font-variant-numeric:tabular-nums}
+.fishTrack{position:relative;border-radius:10px;height:40px;margin:12px 0 10px;background:repeating-linear-gradient(to right,#aad9f10c 0 calc(5% - 1px),#f3fff628 calc(5% - 1px) 5%)}
+.fishTrack b,.fishTrack i,.fishTrack strong{position:absolute;top:50%;transform:translate(-50%,-50%)}
+.fishTrack b{width:3px;height:41px;border-radius:3px;background:ivory}
+.fishTrack i{border-radius:9px;border:2px solid #f1c26d;background:#fed27447;height:100%;box-shadow:inset 0 0 10px #ffc43149}
+.fishTrack.onBeat i{background:#76e7ad4f;border-color:#8ae8b0;box-shadow:inset 0 0 10px #77f6b84f}
+.fishTrack strong{z-index:1;color:#ffcf73;display:flex;filter:drop-shadow(1px 2px 4px #233129)}
+.fishTrack.onBeat strong{color:ivory}
+.fishTrack strong svg{stroke-width:2}
+.lineStrain{height:14px;background:linear-gradient(90deg,#eb714d,#ffbe64 13%,#74cca5 14%,#74d39e 85%,#ffc261 86%,#e8503a 100%);margin:8px 0 4px}
+.lineStrain span{position:absolute;top:-3px;bottom:-3px;width:5px;background:white;box-shadow:0 0 0 2px #17312b7f;border-radius:3px;transform:translateX(-50%)}
+.quayCue{position:absolute;top:13vh;width:100%;display:flex;justify-content:center}
+.quayCue span{color:var(--river);padding:11px 19px;font:600 15px/1.3 Unbounded;white-space:pre}
+.quayHud.quayAlert .quayCue span{background:#6a2c15e8;color:#fff4db;transform:scale(1.07)}
+.quayHud [hidden],.quayHud[hidden]{display:none!important}
+@media(max-width:1070px),(max-height:610px){.outpost{transform-origin:top left;transform:scale(.856)}.quayCue{top:17vh}.quayCue span{font-size:13px;padding:8px 12px}.fishBattle{bottom:3vh;width:min(440px,60vw);padding:9px 20px}}
+@media(max-width:790px),(max-height:480px){.outpost{left:9px;top:10px;transform:scale(.71)}.quayCue{justify-content:flex-end;padding-right:5vw}.fishBattle{left:auto;right:4vw;transform:none}.fishLead span,.fishLead b{font-size:12px}}
+

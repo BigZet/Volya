@@ -1,0 +1,76 @@
+#profileQuick{position:absolute;right:var(--pad);top:calc(var(--top) + 54px);display:flex;gap:12px;align-items:center;padding:7px 12px;border-radius:11px;border:1px solid #e0fff327;background:#081c1bba;backdrop-filter:blur(9px);font-size:12px;font-variant-numeric:tabular-nums}
+#profileQuick i,#profileQuick span{display:flex;align-items:center;gap:5px;font-style:normal}
+#profileQuick i{color:var(--mint)}
+#profileQuick b{color:var(--lemon)}
+#profileQuick span svg{color:var(--lemon)}
+#profileQuick .low{color:#ff9e7e}
+.gainInfo{position:absolute;top:calc(var(--top) + 99px);right:var(--pad);display:flex;flex-direction:column;align-items:flex-end;font-size:13px;gap:4px;color:#fffdf8;pointer-events:none;opacity:0;font-weight:700;text-shadow:1px 2px 3px #011}
+.gainInfo span,.gainInfo strong{background:#041815bb;padding:3px 8px;border-radius:8px}
+.gainInfo strong{color:var(--lemon);display:flex;align-items:center;gap:5px}
+.playerCard{display:flex;align-items:center;gap:19px;padding-right:9%}
+.playerCard h2{font-size:24px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.playerCard .face,.record .face{width:74px;height:74px;border-radius:50%;border:1px solid #fff4}
+.playerCard>div{flex:1;display:flex;flex-direction:column;gap:6px;min-width:0}
+.progressLine{display:flex;align-items:center;gap:12px;font-size:12px;color:var(--muted);white-space:nowrap}
+.progressLine>div{flex:1;background:var(--edge);border-radius:5px;height:6px;overflow:hidden}
+.progressLine i{display:block;background:var(--mint);height:100%}
+.totals,.profileSkills{display:grid;gap:10px}
+.totals{grid-template-columns:repeat(5,minmax(0,1fr));border:solid var(--edge);border-width:1px 0;padding:15px 0}
+.totals span{display:flex;gap:4px;flex-direction:column;font-size:12px;color:var(--muted);align-items:center}
+.totals strong{color:var(--white);font-weight:740;font-size:17px}
+.cardTitle{display:flex;align-items:center;justify-content:space-between;font:600 18px Unbounded}
+.cardTitle span{display:flex;align-items:center;gap:5px;font:700 13px Manrope;color:var(--lemon)}
+.profileSkills{grid-template-columns:repeat(2,minmax(0,1fr))}
+.skillRow{display:flex;gap:13px;align-items:center;padding:15px 13px;background:#ffffff08;border:1px solid var(--edge);border-radius:14px}
+.skillRow>i{color:var(--lemon)}
+.skillRow>div{flex:1;min-width:0}
+.skillTop,.skillTop>span{display:flex;gap:5px;align-items:center}
+.skillTop{justify-content:space-between;font-size:14px;line-height:1.25}
+.skillRow em{display:block;width:8px;height:8px;border-radius:50%;border:1px solid #caffec6b}
+.skillRow em.lit{background:var(--mint);box-shadow:0 0 6px #9bffde40}
+.skillRow p{margin-top:5px;color:var(--muted);font-size:12px;line-height:1.35}
+.skillRow button{border-radius:50%;background:#ffcf3d;color:#112729;width:30px;height:30px;flex-shrink:0}
+.skillRow button:disabled{background:var(--edge);color:#fff}
+.bagList{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.bagList span{display:flex;gap:8px;align-items:center;border:1px solid #e0fff328;background:#ffffff09;border-radius:9px;padding:7px 14px;font-size:13px}
+.bagList svg{color:var(--lemon)}
+.prevRewards{font-size:13px;color:var(--muted)}
+.prevRewards summary{cursor:pointer}
+.prevRewards>div{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #ffffff13}
+.record button{display:flex;align-items:center;width:100%;gap:13px;border-radius:13px;padding:12px;text-align:left;border:1px solid var(--edge);background:#ffffff0b}
+.record button:hover{background:#ffffff12}
+.record .face{width:53px;height:53px}
+.record button>div{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.record small{color:var(--muted);font-size:12px}
+.record aside{font:550 13px Unbounded;color:var(--lemon);letter-spacing:1px}
+.records{display:flex;flex-direction:column;gap:10px}
+@media(max-height:800px){.box.dialog-profile{padding:24px 30px;gap:13px}.skillRow{padding:11px}.totals{padding:10px 0}}
+@media(max-width:810px){#profileQuick{top:calc(var(--top) + 43px);font-size:10px;gap:7px;padding:4px 6px}#profileQuick svg{width:12px}.gainInfo{top:calc(var(--top) + 82px)}.box.dialog-profile{padding:19px;gap:12px}.skillRow>i{display:none}.playerCard .face{width:51px;height:51px}.playerCard h2{font-size:20px}}
+@media(max-width:630px){.profileSkills{grid-template-columns:1fr}.totals span{font-size:10px}.totals strong{font-size:12px}.skillRow{padding:10px 13px}.cardTitle{font-size:15px}.cardTitle span{font-size:10px}.playerCard{padding-right:23px}.record aside{display:none}.dialog-profile .row .btn{font-size:12px;gap:4px;padding:10px}.dialog-profile .row{gap:7px}.home-foot{flex-wrap:wrap}.home-foot button{font-size:11px}}
+
+
+#seaCard{position:fixed;top:clamp(104px,17%,170px);right:1.7%;display:flex;align-items:center;flex-direction:column;gap:0;width:min(380px,34vw);z-index:90;background:linear-gradient(110deg,#17392ffb,#041a1ded);border:1px solid #f5d088;border-radius:16px;box-shadow:0 12px 34px #001c2170;animation:seaSlide 9.4s forwards;pointer-events:none;overflow:hidden;color:#fffefa}
+#seaCard .over{color:#fcd665;gap:6px;letter-spacing:.08em}
+#seaCard img{width:100%;display:block}
+#seaCard>div{padding:16px 16px 20px;display:flex;flex-direction:column;gap:7px}
+#seaCard b{font:700 clamp(13px,1.2vw,18px) Unbounded,system-ui}
+#seaCard>div>span{font-size:14px;color:#d3e3dd}
+@keyframes seaSlide{0%,100%{opacity:0;transform:translateX(150px)}5%,91%{opacity:1;transform:none}}
+.piratePrint{margin:10px 0 18px}
+.piratePrint>summary{color:#ffd971;cursor:pointer;font-weight:800;display:flex;gap:10px;align-items:center;padding:10px 0}
+.piratePrint img{width:min(98%,480px);display:block;margin:4px auto;border-radius:12px}
+
+
+#inBeak{position:absolute;display:flex;gap:13px;left:50%;transform:translateX(-50%);bottom:12%;align-items:center;background:#081e21d9;border:1px solid #d5e9cc42;padding:7px 13px;border-radius:10px;backdrop-filter:blur(10px);font-size:12px;font-weight:700;white-space:nowrap}
+#inBeak span,#inBeak b{display:flex;align-items:center;gap:7px}
+#inBeak span{color:#ffe082}
+#inBeak b{font-weight:600}
+#hud.postcardPose{opacity:0;pointer-events:none}
+body:has(#hud.postcardPose) #toasts{display:none}
+
+
+#hud:has(#inBeak:not([hidden])) #guideLine{display:none}
+#hud.chase:has(#inBeak:not([hidden])) #focus{bottom:20%}
+#hud:has(#inBeak:not([hidden])) #weather{top:24%;bottom:auto}
+#hud:has(#inBeak:not([hidden])) .captions{bottom:27%}
+

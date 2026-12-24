@@ -1,0 +1,92 @@
+body:has(.dialog-wardrobe) #hud{visibility:hidden}
+#modal:has(.dialog-wardrobe){backdrop-filter:none;background:linear-gradient(90deg,#03190f27,transparent 52%,#031d19c9),linear-gradient(#031521a8,transparent 25%,transparent 70%,#061c19c4);padding:0;animation:none}
+#modal .dialog-wardrobe{width:100%;height:100%;max-height:100%;padding:0;gap:0;border:none;box-shadow:none;border-radius:0;background:none;display:grid;grid-template-columns:1fr min(49vw,665px);align-items:center;padding-right:clamp(22px,6vw,156px);animation:none;overflow:hidden}
+.dialog-wardrobe>.close{right:clamp(10px,1.65vw,30px);top:25px;z-index:4;background:#0317107d}
+.spinBird{position:relative;isolation:isolate;height:100%;width:100%;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:6.8vh 10px 4.8vh;touch-action:none;cursor:grab}
+.spinBird:active{cursor:grabbing}
+.spinBird h1{font:730 clamp(28px,3vw,56px)/1.1 Unbounded;text-shadow:0 3px 25px #042721a3;margin:0;text-align:center;letter-spacing:-.036em}
+.spinBird h1 i{display:block;font:600 15px/2.5 Manrope;letter-spacing:.06em;opacity:.84}
+.spinTools{font:650 13px Manrope;color:#fff9df;display:flex;gap:9px;align-items:center;text-shadow:0 1px 4px #02110c}
+.spinTools .square{width:33px;height:33px;background:#05261fad}
+.spinTools .square:first-of-type{margin-left:12px}
+.dresser{border:1px solid #ffffff30;border-radius:24px;padding:clamp(19px,min(2.4vw,3.3vh),42px);background:linear-gradient(158deg,#123632fa,#081e1efc 68%);display:grid;grid-template-columns:1fr;gap:clamp(12px,2.2vh,26px);max-height:94dvh;overflow:auto;box-shadow:0 18px 58px #001a1669;min-width:0}
+.dresser>*{min-width:0}
+.wearTitle{display:flex;justify-content:space-between;align-items:center}
+.wearTitle .over{font-size:13px}
+.wearTitle b{font:660 21px Unbounded;letter-spacing:-.03em}
+.wearTitle>span{font:720 14px Manrope;color:var(--muted)}
+.dresser .birds{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+.dresser .bird{padding:4px;gap:5px}
+.dresser .bird strong{font-size:clamp(9px,.77vw,13px)}
+.wearHelp{border-bottom:1px solid var(--edge);padding:0 0 clamp(12px,1.83vh,18px)}
+.wearHelp .over{color:var(--tint);text-transform:none;letter-spacing:0;font:700 15px Manrope}
+.wearHelp p,.wearName p{font-size:14px;color:var(--muted);margin:4px 0 0;line-height:1.43}
+.dresser .hats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.dresser .hat{position:relative;aspect-ratio:1/1;border:1px solid var(--edge);background:var(--wash);border-radius:14px;color:#a5c5c1}
+.dresser .hat i{width:98%;aspect-ratio:1/1;display:block;background:url(art/shelf.webp);background-size:600% 300%;filter:drop-shadow(0px 6px 3px #0005);transition:transform .23s}
+.dresser .hat.locked i{opacity:.78}
+.hat em{position:absolute;bottom:2px;right:2px;border-radius:6px;padding:4px;display:flex;background:#0e2825d9;color:var(--white)}
+.dresser .hat.selected{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);color:var(--accent);background:#f7b81d1d}
+.dresser .hat:hover{background:#fff2}
+.dresser .hat:hover i{transform:scale(1.08) rotate(6deg)}
+.wearName strong{font:620 17px Unbounded}
+.wearName p{display:flex;align-items:center;gap:5px}
+.dresser>.btn[disabled]{opacity:.67;filter:grayscale(1)}
+@media(max-height:800px){.dresser{gap:11px;padding:19px 23px}.dresser .bird .face{max-width:66px}.dresser .hat{aspect-ratio:1.13}.dresser .hat i{width:85%}.wearHelp p,.wearName p{font-size:13px}.wearTitle b{font-size:18px}.dresser .btn{min-height:48px}.dresser .hat em{padding:3px}.spinBird{padding:5vh 5px}.spinBird h1{font-size:32px}}
+@media(max-width:1080px){#modal .dialog-wardrobe{grid-template-columns:1fr min(54vw,580px);padding-right:12px}.dialog-wardrobe>.close{top:10px;right:10px}.dresser{padding:18px 15px}.dresser .bird{gap:3px;padding:2px}.dresser .birds,.dresser .hats{gap:4px}.wearTitle{padding-right:28px}.dresser .hat{border-radius:9px}.dresser .bird strong{font-size:8px}}
+@media(max-width:690px) and (orientation:portrait){
+ #modal .dialog-wardrobe{display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;padding:0}
+ .spinBird{height:42%;padding:12px}.spinBird h1{font-size:21px}.spinBird h1 i{font-size:11px}.dresser{height:58%;max-height:none;border-radius:17px 17px 0 0;gap:10px;padding:15px 15px 4px}.dresser .bird .face{width:100%}.dresser .bird strong{font-size:8px}.dresser .btn{position:sticky;bottom:0;z-index:2;min-height:44px}.dresser .btn[disabled]{opacity:1}.spinTools{font-size:10px}.spinTools .square{width:24px;height:24px}.wearTitle .over{font-size:10px}.wearHelp p,.wearName p{font-size:12px}
+}
+
+.dresser{gap:clamp(10px,1.67vh,22px)}
+.closetTabs,.shadePick,.inkZone,.patternRow{border-radius:12px;border:1px solid #ffffff12;padding:4px;display:flex;background:#020f1160;align-items:stretch;gap:3px}
+.closetTabs button,.shadePick button,.inkZone button,.patternRow button{flex:1;white-space:nowrap;min-width:0;border-radius:8px;padding:8px 1px;gap:5px;transition:background-color .16s;color:#c2d4d0;font-size:clamp(10px,.81vw,14px);font-weight:670}
+.closetTabs button{padding:10px;font-size:14px}
+.closetTabs button.picked,.shadePick button.picked,.inkZone button.picked,.patternRow button.picked,.schemes button.picked{color:#ffe597;background:#ffd15224;box-shadow:inset 0 0 0 1px #ffda6f49}
+.shadePick button:hover,.inkZone button:hover,.patternRow button:hover,.schemes button:hover,.closetTabs button:hover{background-color:#ffffff15;color:#fff}
+.dyeBoard{display:flex;flex-direction:column;gap:clamp(12px,2.2vh,23px)}
+.dyeBoard .wearTitle button,.realPigment{font-size:13px;color:var(--muted)}
+.dyeBoard .caption{margin:0;font-size:13px}
+.schemes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.schemes button{padding:8px 0;min-width:0;flex-direction:column;gap:5px;border-radius:10px;background:#ffffff0b;font-size:clamp(10px,.89vw,13px)}
+.schemes b{width:82%;height:27px;border-radius:7px}
+.inkZone i{height:12px;width:12px;border-radius:50%;box-shadow:0 0 0 .9px #e8fcf5a6}
+.inkChoice{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px}
+.inkChoice button{padding:2px;border-radius:50%;aspect-ratio:1}
+.inkChoice button.picked,.inkChoice button:hover{box-shadow:0 0 0 2px var(--lemon)}
+.inkChoice i{display:block;width:100%;aspect-ratio:1;border-radius:50%;box-shadow:inset 0 0 0 1px #ffffff21}
+.realPigment,.realPigment label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.realPigment input{width:60px;height:32px;background:none;border:1px solid var(--edge);border-radius:8px;padding:2px;cursor:pointer}
+@media(max-height:820px) and (min-width:691px){.dresser{gap:8px;padding:15px 23px}.wearTitle .over{font-size:11px}.dresser .hat{aspect-ratio:1.22}.dresser .hat i{width:77%}.wearHelp{padding-bottom:8px}.closetTabs button{padding:7px}.wearName p,.wearHelp p{font-size:12px}.wearName strong{font-size:15px}.dyeBoard{gap:12px}.dresser .bird .face{max-width:54px}}
+@media(max-width:890px){.shadePick button,.inkZone button,.patternRow button{font-size:9px;white-space:normal}.inkChoice{gap:4px}.inkZone button{flex-direction:column}.dyeBoard{gap:10px}.shadePick{gap:0}.realPigment{font-size:11px}}
+
+/* Scale the three rows of hats to the available height before allowing the
+   panel to scroll. Keep the last action in reach on small laptop screens. */
+.dresser>.btn.solo{position:sticky;bottom:0;z-index:3;box-shadow:0 -7px 16px #081e1ea8,0 9px 12px #081e1e}
+.dresser>.btn.solo[disabled]{opacity:1;background:#344740;color:#b4c5bf;filter:none;border-color:#ffffff18}
+@media(min-width:691px){
+ .dresser{gap:clamp(8px,1.29vh,20px);padding:clamp(15px,2.37vh,31px) clamp(16px,1.92vw,32px);overscroll-behavior:contain}
+ .dresser .hat{height:clamp(49px,8.78vh,96px);aspect-ratio:auto;min-width:0}
+ .dresser .hat i{width:min(96%,clamp(47px,8.38vh,92px));margin:auto}
+ .dresser .bird .face{max-width:clamp(41px,8.38vh,89px)}
+ .wearHelp{padding-bottom:clamp(7px,1.14vh,13px)}
+}
+@media(min-width:691px) and (max-height:849px){
+ .dresser{gap:clamp(6px,1.05vh,9px);padding-block:clamp(12px,1.843vh,16px)}
+ .dresser .hat{height:clamp(47px,8.32vh,69px)}
+ .dresser .hats{gap:5px}
+ .dresser .hat i{width:min(94%,clamp(43px,7.94vh,66px))}
+ .dresser .bird .face{max-width:clamp(36px,7.54vh,60px)}
+ .dresser .wearName,.dresser .wearHelp{line-height:1.18}
+ .dresser .wearName>p,.dresser .wearHelp>p{margin-top:2px;font-size:12px}
+ .dresser .btn{min-height:42px;padding-block:8px}
+ .dresser .closetTabs button,.dresser .shadePick button{padding-block:6px}
+ .dresser .wearTitle b{font-size:17px}
+}
+@media(max-width:1080px) and (min-width:691px){
+ .dresser{padding-inline:14px}
+ .dresser .hat{max-height:7.85vw}
+ .dresser .bird strong{font-size:clamp(7px,.906vw,9px)}
+}
+

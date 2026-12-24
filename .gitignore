@@ -1,0 +1,37 @@
+# Local game state, saved rooms and the signing key
+/data/
+/saves/
+
+# Dependencies, build caches and test output
+node_modules/
+.npm/
+.cache/
+coverage/
+playwright-report/
+test-results/
+*.log
+*.tmp
+*.bak
+*.zip
+*.tar.gz
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+.npmrc
+.ssh/
+*.key
+*.pem
+*.p12
+*.pfx
+*.ppk
+
+# Editor and OS metadata
+.serena/
+.codex/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini
