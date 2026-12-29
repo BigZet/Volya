@@ -19,7 +19,7 @@
 
 ## Движение птиц
 
-При работе над игровыми движениями использовались визуальные и исследовательские материалы о [движении головы в полёте](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0129287), [взлёте и посадке](https://www.nature.com/articles/s41467-019-13347-3), [работе крыльев в вираже](https://faculty.washington.edu/morgansn/pmwiki/uploads/Site/HedrickBiewenerAIAA2007_v2.pdf) и [захвате опоры лапами](https://engineering.stanford.edu/news/what-makes-birds-so-good-sticking-their-landings). Для оценки пропорций сине-жёлтого ары использовались [фотографии Дитмара Петрауша](https://www.oiseaux.net/photos/dietmar.petrausch/ara.bleu.1.html). Указанные статьи, фотографии и видеозаписи в дистрибутив не включены.
+При работе над игровыми движениями использовались визуальные и исследовательские материалы о [движении головы в полёте](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0129287), [взлёте и посадке](https://www.nature.com/articles/s41467-019-13347-3), [планировании у поверхности](https://pmc.ncbi.nlm.nih.gov/articles/PMC7983403/), [работе крыльев в вираже](https://faculty.washington.edu/morgansn/pmwiki/uploads/Site/HedrickBiewenerAIAA2007_v2.pdf) и [захвате опоры лапами](https://engineering.stanford.edu/news/what-makes-birds-so-good-sticking-their-landings). Для оценки пропорций сине-жёлтого ары использовались [фотографии Дитмара Петрауша](https://www.oiseaux.net/photos/dietmar.petrausch/ara.bleu.1.html). Указанные статьи, фотографии и видеозаписи в дистрибутив не включены.
 
 ## Иллюстрации и звук
 

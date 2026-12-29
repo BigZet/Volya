@@ -521,6 +521,29 @@
 }
 #flightLabDock .lrCaption span{color:#bcddd4}
 #flightLabDock .lrCaption strong{font-weight:800}
+#flightLabDock .lrTempo{
+ position:absolute;right:var(--lgPad);top:calc(var(--lgPad) + 56px);
+ display:grid;gap:7px;justify-items:end
+}
+#flightLabDock .lrPace{display:flex;align-items:center;gap:3px;padding:4px;border-radius:14px}
+#flightLabDock .lrPace kbd{font-size:10px;margin:0 3px 0 5px;color:#c1dfd8}
+#flightLabDock .lrPace>i{height:20px;width:1px;margin:0 2px;background:#d3fcf533}
+#flightLabDock .lrPace .lrButton{
+ padding:3px;min-width:31px;min-height:29px;font-size:14px;font-weight:800;border-radius:9px
+}
+#flightLabDock .lrPace .lrRate.picked{background:#a9efda;color:#133330}
+#flightLabDock .lrClock{
+ padding:6px 11px;font-size:var(--flSm);font-weight:770;line-height:1.41;
+ white-space:nowrap;font-variant-numeric:tabular-nums;color:#c3f6e8;border-radius:11px
+}
+#flightLabDock .lrHeld .lrClock{color:#ffdc91}
+#flightLabDock .lrHeld [data-do="fl:stepRoom"]{color:#ffdc91}
+@media(max-width:890px),(max-height:520px){
+ #flightLabDock .lrPace kbd{display:none}
+ #flightLabDock .lrPace .lrButton{min-width:28px;min-height:26px;font-size:12px}
+ #flightLabDock .lrTempo{top:calc(var(--lgPad) + 52px)}
+ #flightLabDock .lrClock{font-size:10px}
+}
 #flightLabDock .lrInfo{
  position:absolute;left:var(--lgPad);top:calc(var(--lgPad) + 100px);
  min-width:279px;padding:12px 16px;font-size:var(--flSm);line-height:1.55
@@ -545,15 +568,20 @@
  display:flex;align-items:center;gap:8px;color:#edfff8
 }
 @media(max-width:890px){
- #flightLabDock .lrTarget{left:auto;right:var(--lgPad);transform:none;padding:6px 9px;font-size:var(--flSm);top:64px}
-}
-@media(max-width:700px){
- #flightLabDock .lrTarget{top:calc(var(--lgPad) + 52px)}
- #flightLabDock .lrInfo:not([hidden])~.lrTarget{top:calc(var(--lgPad) + 211px)}
+ #flightLabDock .lrTarget{left:auto;right:var(--lgPad);transform:none;padding:6px 9px;font-size:var(--flSm);top:calc(var(--lgPad) + 135px)}
 }
 @media(max-width:555px){
- #flightLabDock .lrTarget{top:calc(var(--lgPad) + 94px)}
- #flightLabDock .lrInfo:not([hidden])~.lrTarget{top:calc(var(--lgPad) + 252px)}
+ #flightLabDock .lrTempo{
+  top:calc(var(--lgPad) + 93px);left:var(--lgPad);right:var(--lgPad);display:flex;align-items:center;justify-content:center;gap:5px
+ }
+ #flightLabDock .lrClock{padding:6px 8px;font-size:9px}
+ #flightLabDock .lrPace{gap:2px}
+ #flightLabDock .lrPace .lrButton{min-width:26px}
+ #flightLabDock .lrTarget{top:calc(var(--lgPad) + 138px)}
+ #flightLabDock .lrInfo:not([hidden])~.lrTarget{top:calc(var(--lgPad) + 289px)}
+}
+@media(max-width:345px){
+ #flightLabDock .lrClock{max-width:98px;text-align:center;white-space:normal;line-height:1.14}
 }
 #flightLabDock .lrSteps{
  position:absolute;bottom:calc(var(--lgPad) + 62px);left:50%;transform:translateX(-50%);
@@ -626,7 +654,7 @@
 }
 @media(max-width:555px){
  #flightLabDock .lrTop .lrFaces{position:absolute;top:48px;left:50%;transform:translateX(-50%);padding:3px}
- #flightLabDock .lrInfo{top:calc(var(--lgPad) + 96px)}
+ #flightLabDock .lrInfo{top:calc(var(--lgPad) + 136px)}
  #flightLabDock .lrBottom .lrButton{min-width:24px;width:26px;padding:3px}
  #flightLabDock .lrBottom .lrGlass{gap:2px}
  #flightLabDock .lrTop .lrRooms .lrButton span{display:block;font-size:10px}
@@ -680,4 +708,26 @@
 }
 @media(max-height:520px){
  #flightLabDock .flBilateral{display:none}
+}
+
+/* Read the lift and the subsequent climb without moving a pinned frame. */
+#flightLabDock .flProbe,#flightLabDock .flProbeRuler{
+ position:absolute;pointer-events:none;z-index:4
+}
+#flightLabDock .flProbeRuler{
+ top:0;bottom:6px;border-left:1px dashed #e2fbf297
+}
+#flightLabDock .flProbe{
+ bottom:calc(100% + 4px);display:flex;align-items:center;gap:12px;
+ border:1px solid #8cc4b556;border-radius:10px;padding:8px 12px;
+ background:#081e1eef;box-shadow:0 6px 24px #0211113d;
+ font-size:clamp(11px,.84vw,15px);font-variant-numeric:tabular-nums;
+ white-space:nowrap;line-height:1.28;color:#f8f6e8
+}
+#flightLabDock .flProbe strong{font-weight:620}
+#flightLabDock .flProbe span{color:#98eeef}
+#flightLabDock .flProbe b{color:#ffce78;font-weight:620}
+#flightLabDock .flProbe[hidden],#flightLabDock .flProbeRuler[hidden]{display:none}
+@media (max-width:510px){
+ #flightLabDock .flProbe{padding:7px;gap:8px;font-size:10px}
 }

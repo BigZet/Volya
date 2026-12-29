@@ -101,7 +101,18 @@ export function freeFlight(f,dt,g,cruise,climb,sink,stiff,turn,forward,side,down
    const repaid=f.period*g*rise(speed,.32,.94)*.253
    f.flapRise=verticalPush*scale+thrust*(carry+repaid*min(1.17,effort))
    f.flapRun=boost*scale
-   f.pulseLoad=thrust*f.duration/(dt*3.858)*effort
+   const activation=thrust*f.duration/(dt*3.858)*effort
+   if(f.zone){
+    // A wing has a single force budget. Directing more of the stroke
+    // forward leaves less for climb. Saturate the combined vector
+    // smoothly, including the first catch and any stored leg impulse.
+    // The short-winged species can cycle and reload more quickly.
+    const capacity=g*dt*4.12*(1+.55*(.319/period-1))*max(.44,1+.872*(effort-1))
+    const demand=hypot(f.flapRise,f.flapRun)/capacity
+    const response=1/sqrt(1+demand*demand)
+    f.flapRise*=response;f.flapRun*=response
+    f.pulseLoad=.64*activation+.36*demand*response
+   }else f.pulseLoad=activation
    vertical+=f.flapRise
    horizontal+=f.flapRun
  }

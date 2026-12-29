@@ -4,7 +4,7 @@ import {delivered} from './wingPulse'
 import {gustAt} from './airshed'
 const {abs,min,max,sin,cos,sqrt,exp,hypot,PI}=Math
 const TAU=2*PI
-const wing=sign=>({sign,up:0,head:0,lag:0,load:0,drag:0,press:0,arc:0,weight:0,
+const wing=sign=>({sign,up:0,head:0,lag:0,load:0,drag:0,press:0,arc:0,weight:0,skirt:0,bankLimit:1,safeBank:1,floor:0,
  station:{x:0,y:0,z:0},gust:{x:0,y:0,z:0}})
 export function initWings(f){
  f.wings={port:wing(-1),starboard:wing(1),moment:0,trim:0,efficiency:1}
@@ -72,19 +72,19 @@ function panel(f,w,speed,ref,arm,pressure,cross,control,cycle,dt){
  const inner=.40+.60*room
  const effort=(1-side*control)*inner
  const rate=1-exp(-dt*(27+11*sweep))
- const potential=local*pressure+(1-pressure)
+ const potential=(local*pressure+(1-pressure))*(1+.249*w.skirt)
  const force=(potential*effort+.31*sweep*effort)
  w.weight+=rate*(force-w.weight)
  const lag=clamp(-.084*(potential-1)-.116*side*control-.056*(1-room)+.041*side*f.lean,-.208,.208)
  w.lag+=(lag-w.lag)*(1-exp(-dt*29.7))
- w.drag+=(clamp((.274+.168*f.brake+.154*f.tuck)*local*min(1.69,f.drive.pressure)
+ w.drag+=(clamp((.274-.127*w.skirt+.168*f.brake+.154*f.tuck)*local*min(1.69,f.drive.pressure)
    +.442*alpha-.516*sweep+.086*side*cross/speedScale,-1,1)-w.drag)*rate
  return force
 }
 
 export function bankWings(f,dt,bank,speed,k,stiff,inertia,area,turnPower){
  const wings=f.wings,{port:l,starboard:r}=wings
- const error=bank-f.lean
+ const error=clamp(bank,-l.bankLimit,r.bankLimit)-f.lean
  const arm=.635*halfSpan[f.b]*f.drive.span
  const ref=speed/max(.001,k)||f.cruise||1
  const cross=(f.wind.x-f.v.x)*cos(f.heading)-(f.wind.z-f.v.z)*sin(f.heading)

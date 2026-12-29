@@ -1,7 +1,7 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
 const build=require('esbuild').buildSync({stdin:{resolveDir:__dirname,contents:
- "export * from '../src/flightLabMotion';export {birds} from '../src/shared'"},
+ "export * from '../src/flightLabMotion';export {RoomClock,readRate,roomRates,nextStart} from '../src/flightLabRooms';export {birds} from '../src/shared'"},
  platform:'node',bundle:true,write:false,define:{__DEV__:'false'}})
 const m={}
 Function('module','exports',build.outputFiles[0].text)(m,{})
@@ -145,5 +145,79 @@ test('Each lift column crosses the marked axis of the chosen volume and fades aw
   assert.ok(half>1.8&&half<2)
   q.z=z+.1
   assert.equal(w.airAt(q,f.airTime,p.s,{}).y,0)
+ }
+})
+
+test('Changing live room speed preserves the 60 Hz timeline and a paused step commits exactly one pose',()=>{
+ const {RoomClock,readRate,roomRates,Pilot}=m.exports
+ assert.deepEqual(['1','.5','1/4','0,125','wrong','0'].map(readRate),[1,.5,.25,.125,1,1])
+ for(const fps of [30,60,144,240]){
+  const clock=new RoomClock(labHz)
+  const pilot=new Pilot(0,1,100,2)
+  pilot.step()
+  pilot.flight.flap()
+  const held=new Set(['KeyW','Space'])
+  const emit=(seconds,save)=>pilot.step(held,seconds,save)
+  let physical=0
+  for(const speed of roomRates){
+   assert.equal(clock.rate,speed)
+   for(let i=0;i<2*fps;i++)clock.advance(1/fps,emit)
+   physical+=speed*2
+   assert.equal(pilot.reel.frames.length,1+physical*labHz)
+   assert.ok(Math.abs(physical-pilot.latest.time)<1e-8)
+   clock.cycle()
+  }
+  assert.equal(clock.rate,1)
+  clock.cycle(-1);assert.equal(clock.rate,.125)
+  clock.advance(.04,emit)
+  clock.hold(emit)
+  const frozen=pilot.latest
+  assert.ok(frozen.strokes>0)
+  assert.equal(frozen,pilot.reel.frames.at(-1))
+  assert.equal(clock.advance(2,emit),false)
+  assert.equal(pilot.latest,frozen)
+  clock.hold(emit,true)
+  assert.equal(pilot.latest.i,frozen.i+1)
+  assert.ok(Math.abs(pilot.latest.time-frozen.time-1/60)<1e-8)
+  for(const [i,f] of pilot.reel.frames.entries()){
+   assert.equal(f.i,i)
+   assert.ok(Math.abs(f.time*60-i)<1e-6,'No gap or duplicate at '+fps+' Hz, frame '+i)
+   assert.ok([...f.p,...f.v,...f.normal,...f.power].every(Number.isFinite))
+  }
+ }
+})
+
+test('Low pass starts hold the intended speed and clearance before the first physical step',()=>{
+ const {Pilot,RoomClock,nextStart}=m.exports
+ assert.deepEqual([nextStart(1,0),nextStart(1,1)],[1,0])
+ for(const room of [2,3]){
+  assert.deepEqual([0,1,2].map(n=>nextStart(room,n)),[1,2,0])
+  for(let b=0;b<birds.length;b++){
+   const p=new Pilot(b,1,100,room,2)
+   const start=p.prime(),f=p.flight
+   assert.equal(start.time,0)
+   assert.equal(start.p.y,.125)
+   assert.equal(start.fly,true)
+   assert.equal(start.yaw,0)
+   assert.equal(start.pitch,0)
+   assert.equal(start.glide,.963)
+   assert.equal(start.drive.landingTime,2)
+   assert.deepEqual(start.v.toArray(),[0,0,-12.3])
+   const gate=new RoomClock(labHz,.25)
+   const input=new Set(['KeyA'])
+   const emit=(dt,save)=>p.step(input,dt,save)
+   gate.hold(emit)
+   gate.advance(1.7,emit)
+   assert.equal(p.reel.frames.length,1)
+   assert.equal(f.p.y,.125)
+   gate.hold(emit,true)
+   assert.equal(p.reel.frames.length,2)
+   assert.equal(p.latest.time,1/60)
+   assert.ok(p.latest.p.z<start.p.z-.15)
+   gate.frozen=false
+   for(let i=0;i<48;i++)gate.advance(1/60,emit)
+   assert.equal(p.reel.frames.length,14)
+   assert.ok(p.reel.frames.every(q=>q.p.y>=0&&Number.isFinite(q.lean)))
+  }
  }
 })

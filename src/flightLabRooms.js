@@ -15,6 +15,61 @@ export const rooms=[null,
 ]
 export const roomCameras=['От первого лица','За спиной','Лицом к себе','Профиль','Сверху']
 export const roomWeather=(r,weather,strength)=>[weather??rooms[r]?.wind??0,strength??100]
+export const nextStart=(room,spot)=>(Number(spot)+1)%(room===1?2:3)
+export const startLabel=(room,spot)=>spot===2?'Низкий проход':spot?rooms[room].alternate:rooms[room].launch
+
+export const roomRates=[1,.5,.25,.125]
+export const rateLabels=['1×','½','¼','⅛']
+export function readRate(value){
+ const t=String(value??'').trim().replace(',','.').replace(/[x×]$/i,'')
+ const named=['1','1/2','1/4','1/8'].indexOf(t)
+ if(named>=0)return roomRates[named]
+ const n=Number(t)
+ return roomRates.includes(n)?n:1
+}
+
+// Keep a single physical timeline. Fast monitors and slow motion can
+// show several *live* poses within a 60 Hz recording interval. Only its
+// final pose gets a tape slot. A small remainder carries across rate
+// changes and no substep ever has near-zero duration.
+const units=16
+export class RoomClock{
+ constructor(hz,rate=1){
+  this.hz=hz
+  this.rate=readRate(rate)
+  this.reset()
+ }
+ reset(){
+  this.frozen=false;this.remainder=0;this.done=0
+ }
+ cycle(dir=1){
+  const i=roomRates.indexOf(this.rate)
+  this.rate=roomRates[(i+dir+roomRates.length)%roomRates.length]
+ }
+ advance(dt,emit){
+  if(this.frozen)return false
+  this.remainder+=dt*this.rate*this.hz*units
+  let ticks=Math.floor(this.remainder+1e-8)
+  if(ticks<1)return false
+  this.remainder=Math.max(0,this.remainder-ticks)
+  while(ticks>0){
+   const run=Math.min(units-this.done,ticks)
+   this.done+=run
+   ticks-=run
+   const record=this.done===units
+   emit(run/(units*this.hz),record)
+   if(record)this.done=0
+  }
+  return true
+ }
+ // Stop on a real captured frame. Stepping advances to the very next
+ // frame, never stepping over a partially completed one.
+ hold(emit,step=false){
+  if(this.done||step)emit((units-this.done)/(units*this.hz),true)
+  this.remainder=this.done=0
+  this.frozen=true
+ }
+}
 export function makeRoomFlight(b,index,other,weather,strength,on){
  const def=rooms[index]
  const {zone,x,w,h,l,pole}=def
@@ -29,8 +84,9 @@ export function makeRoomFlight(b,index,other,weather,strength,on){
  // Keep the updraft in the playable volume. Its core crosses the
  // central line at a marked distance, independently of camera angle.
  world.labLift={x,z:index===1?0:l*.5-(index===2?20:10),r:index===1?3.7:index===2?24:11}
- const airborne=index===2?other:index===3&&!other
- const pos=[x,airborne?h*.528:0,l/2-(index===1?1.86:index===2?8:6.25)]
+ const low=index>1&&other===2
+ const airborne=low||(index===2?other:index===3&&!other)
+ const pos=[x,low?.125:airborne?h*.528:0,l/2-(index===1?1.86:index===2?8:6.25)]
  if(pole){
   const {h:y,r,z,span}=pole
   const rest=[x-span*.5,y-r*2,z-r,x+span*.5,y,z+r]
@@ -56,7 +112,7 @@ export function makeRoomFlight(b,index,other,weather,strength,on){
    }
   }
  }
- const f=new Flight(world,s,pos,b,[0,index===1&&!other?-.096:.026],on)
+ const f=new Flight(world,s,pos,b,[0,low?0:index===1&&!other?-.096:.026],on)
  f.thermals=[]
  if(pole){
   rails(f)
@@ -68,11 +124,15 @@ export function makeRoomFlight(b,index,other,weather,strength,on){
   }
  }
  if(airborne){
-  f.v.set(0,-.213,index===3?-8.56:-12.61)
+  if(low){
+   f.fly=true;f.v.set(0,0,-12.3)
+   f.speed=f.airSpeed=f.drive.groundSpeed=12.3
+   f.drive.clearance=pos[1]
+  }else f.v.set(0,-.213,index===3?-8.56:-12.61)
   f.glide=.963;f.drive.landingTime=2
  }
  setWeather(f,s,...roomWeather(index,weather,strength))
- return {f,s,def}
+ return {f,s,def,low}
 }
 const aimOrigin=new Vector3()
 export function aimRoomRail(f,cam,firstPerson){

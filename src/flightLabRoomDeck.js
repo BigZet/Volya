@@ -1,9 +1,9 @@
 import {I,K,face,prefs} from './ui'
 import {birds} from './shared'
-import {rooms,roomCameras} from './flightLabRooms'
+import {rooms,roomCameras,roomRates,rateLabels,startLabel,nextStart} from './flightLabRooms'
 import {labWeather} from './flightLabAir'
 import {decimal,degrees} from './flightLabViz'
-import {pilotKeys} from './flightLabMotion'
+import {pilotKeys,labHz} from './flightLabMotion'
 import {sfx} from './sound'
 
 const {min,max,abs,hypot}=Math
@@ -39,11 +39,18 @@ function controls(){
 }
 export function roomPanel(){
  const choose=rooms.slice(1).map(d=>click('room:'+d.id,d.icon,d.label,span(d.name))).join('')
+ const rates=roomRates.map((rate,i)=>click('rate:'+rate,null,
+   ['Обычная скорость','Медленнее в 2 раза','Медленнее в 4 раза','Медленнее в 8 раз'][i]+' · T',
+   rateLabels[i],'lrRate')).join('')
  return '<div class="lrSurface" hidden>'+
   '<div class="lrField" tabindex="-1"></div>'+
   '<div class="lrTop">'+click('desk','arrow-left','Вернуться к разбору движения',span('Разбор'),'lrBack')+
    '<div class="lrRooms lrGlass">'+choose+'</div><div class="lrFaces lrGlass"></div></div>'+
   '<div class="lrCaption lrGlass"></div>'+
+  '<div class="lrTempo"><div class="lrPace lrGlass" role="group" aria-label="Скорость полёта">'+
+    '<kbd>T</kbd>'+rates+'<i></i>'+
+    click('holdRoom','pause','Пауза · K')+click('stepRoom','chevron-right','На кадр вперёд · точка')+
+   '</div><div class="lrClock lrGlass" hidden></div></div>'+
   '<div class="lrInfo lrGlass" hidden>'+wingInspector()+
    '<div class="lrForce"></div><div class="lrWind"></div></div>'+
   '<div class="lrAim"></div><div class="lrTarget" hidden></div>'+
@@ -68,11 +75,13 @@ export function roomHelp(){
  ['Пробел','Взмах. Удерживайте для серии в автоматическом режиме игры.'],
  ['X · Z','Прыжок с пола или пикирование. На подлёте к жёрдочке удерживайте Z.'],
  ['1–5 · V','Пять камер. От первого лица, со спины, спереди, сбоку и сверху.'],
- ['R','Сбросить полёт. С Shift меняет точку старта.'],
+ ['R','Сбросить полёт. Shift + R меняет точку старта. Низкий проход начинается в 12,5 см над полом по первой команде.'],
+ ['T','Замедлить полёт в 2, 4 и 8 раз, затем вернуть обычную скорость. Shift + T меняет скорость в обратную сторону.'],
+ ['K · .','Пауза и шаг на один кадр. Удерживайте направление и нажмите пробел, чтобы проверить взмах по кадрам. K продолжит полёт.'],
  ['B · Tab','Настроить ветер, открыть раздельные замеры крыльев.'],
  ['C · F · J','Почистить перья, подать голос, клюнуть.'],
  ['H · N','Скрыть весь интерфейс и видимые потоки. Выключить звук движений.'],
- ['P','Завершить запись и рассмотреть последние 15 секунд в замедлении.'],
+ ['P','Завершить запись и рассмотреть последние 15 секунд полёта. В каждой секунде записи 60 кадров при любой скорости.'],
  ['Esc','Освободить мышь или вернуться к разбору движения.']
  ]
  return '<div class="flHelpCard"><header><h2>Пробный полёт</h2>'+click('help','x','Закрыть подсказку')+'</header>'+
@@ -88,7 +97,7 @@ export class RoomDeck{
   const m=this.m=deck.m
   this.deck=deck
   const root=this.root=deck.dock.querySelector('.lrSurface')
-  for(const name of ['Field','Faces','Rooms','Caption','Steps','Readout','Info','Target','Force','Wind','Wings','Aim','Touch']){
+  for(const name of ['Field','Faces','Rooms','Caption','Steps','Readout','Info','Target','Force','Wind','Wings','Aim','Touch','Clock','Pace']){
    this[name]=root.querySelector('.lr'+name)
   }
   const pad=this.Field,opts={signal:m.listeners.signal}
@@ -178,7 +187,7 @@ export class RoomDeck{
   this.pilot.flight.look(x,y)
  }
  act(name){
-  if(!this.pilot||this.m.pending)return
+  if(!this.pilot||this.m.pending||!this.m.play)return
   const now=performance.now()
   if(name==='call'){
    if(now<this.nextCall)return
@@ -210,6 +219,7 @@ export class RoomDeck{
   }
   if(e.repeat)return true
   const events={KeyV:'camera',KeyH:'bare',KeyR:e.shiftKey?'swap':'resetRoom',KeyB:'weather',KeyN:'sound',
+   KeyT:e.shiftKey?'rate:-1':'rate',KeyK:'holdRoom',Period:'stepRoom',NumpadDecimal:'stepRoom',
    KeyP:'seal',Tab:'inspect',Slash:'help',KeyQ:'capture',PageUp:'room:'+(m.room===1?3:m.room-1),PageDown:'room:'+(m.room%3+1)}
   if(/^Digit[1-5]$/.test(code)){
    e.preventDefault();m.click('fl:camera:'+(Number(code.at(-1))-1));return true
@@ -220,6 +230,17 @@ export class RoomDeck{
   return true
  }
  button(op){return this.root.querySelector('[data-do="fl:'+op+'"]')}
+ clock(){
+  const {rate,frozen}=this.m.roomClock
+  for(const speed of roomRates)set(this.button('rate:'+speed),speed===rate)
+  const hold=this.button('holdRoom')
+  stamp(hold,I(frozen?'play':'pause',17))
+  hold.title=(this.m.primed?'Начать полёт':frozen?'Продолжить полёт':'Пауза')+' · K'
+  hold.setAttribute('aria-label',hold.title);set(hold,frozen)
+  this.Clock.hidden=!(frozen||rate!==1||this.m.inspect)
+  this.root.classList.toggle('lrHeld',frozen)
+  this.lastHint=''
+ }
  refresh(){
   const m=this.m
   const on=!!m.inside
@@ -237,10 +258,14 @@ export class RoomDeck{
   stamp(this.button('weather'),I('wind',17)+span(weather?labWeather[weather][0]:'Ветер'))
   stamp(this.button('camera'),I('eye',17)+span(roomCameras[m.viewMode]))
   this.Info.hidden=!m.inspect
+  this.clock()
   this.Touch.hidden=!touch()
   this.Caption.title='Длина × ширина × высота'
+  const place=startLabel(m.room,m.other),swap=this.button('swap')
+  swap.title='Следующий старт · '+startLabel(m.room,nextStart(m.room,m.other))+' · Shift + R'
+  swap.setAttribute('aria-label',swap.title)
   stamp(this.Caption,'<strong>'+[def.l,def.w,def.h].map(v=>String(v).replace('.',',')).join(' × ')+' м</strong><span>'+
-   (m.other?def.alternate:def.launch)+'</span>')
+   ({'Жёрдочка':'Старт с жёрдочки','На полу':'Старт с пола','В воздухе':'Старт в воздухе'}[place]||place)+'</span>')
   this.Steps.hidden=false
   this.Aim.hidden=m.viewMode>1
   this.lastHint=''
@@ -249,8 +274,13 @@ export class RoomDeck{
   const m=this.m
   if(m.bare)return
   const t=this.pilot?.i??0
+  const frozen=m.roomClock.frozen
+  if(!this.Clock.hidden){
+   const index=1+Math.floor(f.time*labHz+1e-6)
+   insert(this.Clock,(m.primed?'Старт  ·  ':frozen?'Пауза  ·  ':'')+decimal(f.time,2)+' с  ·  Кадр '+index)
+  }
   const speed=f.v.length()
-  const labels=[decimal(speed)+' м/с',decimal(f.p.y,2)+' м',String(f.strokes)]
+  const labels=[decimal(speed)+' м/с',decimal(f.p.y,m.other===2?3:2)+' м',String(f.strokes)]
   for(let i=0;i<3;i++)insert(this.Readout.children[i].lastChild,labels[i])
   this.Readout.style.setProperty('--energy',max(0,f.energy))
   if(m.inspect){
@@ -258,19 +288,22 @@ export class RoomDeck{
    const a=f.drive
    insert(this.Force,'Поток '+dry(f.airSpeed)+' м/с  ·  Крен '+degrees(f.lean)+'  ·  Подъём '+decimal(f.normal.length(),2)+' g')
    const air=[axis(a.windHead,'В лицо','В спину'),axis(a.windCross,'Вправо','Влево'),axis(a.upflow,'Вверх','Вниз')].filter(Boolean)
-   insert(this.Wind,air.length?air.join('  ·  ')+' м/с':'Штиль')
+   const empty=m.weather!==1&&(m.primed||!f.fly)?'Замер ветра в полёте':'Штиль'
+   insert(this.Wind,air.length?air.join('  ·  ')+' м/с':empty)
   }
   const target=this.view?.aim
   this.Target.hidden=!target
   if(target)stamp(this.Target,K('Z')+' Сесть на жёрдочку')
-  const hint=this.locked?'locked':m.room===1&&f.seat?'perch':touch()?'touch':f.fly?'air':'walk'
+  const hint=m.primed?'ready':frozen?'hold':this.locked?'locked':m.room===1&&f.seat?'perch':touch()?'touch':f.fly?'air':'walk'
   if(hint!==this.lastHint){
-   const words=hint==='locked'?K('Esc')+' Отпустить мышь':hint==='perch'?K('A D')+' Боковые шаги '+K('Пробел')+' Взлететь':
+   const words=hint==='ready'?K('WASD')+' или '+K('K')+' Начать полёт '+K('.')+' Шаг':
+    hint==='hold'?K('.')+' Шаг '+K('K')+' Продолжить '+K('P')+' Разобрать':
+    hint==='locked'?K('Esc')+' Отпустить мышь':hint==='perch'?K('A D')+' Боковые шаги '+K('Пробел')+' Взлететь':
     hint==='touch'?'Ведите пальцем, чтобы повернуть':K('WASD')+' Движение '+K('Пробел')+' Взмах '+K('X')+(hint==='air'?' Пике':' Прыжок')+
     (m.room===1?' '+K('Z')+' Сесть':'')
    stamp(this.Steps,words)
    this.lastHint=hint
   }
-  this.Steps.hidden=t>449||this.locked&&t>138
+  this.Steps.hidden=!frozen&&(t>449||this.locked&&t>138)
  }
 }

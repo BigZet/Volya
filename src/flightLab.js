@@ -4,7 +4,7 @@ import {prefs} from './ui'
 import {startSound,monitorFlight} from './sound'
 import {labFrames,labHz,marksFor,labChapter,chapterEntry,pilotKeys} from './flightLabMotion'
 import {labWeather} from './flightLabAir'
-import {rooms,roomCameras} from './flightLabRooms'
+import {rooms,roomCameras,RoomClock,roomRates,nextStart} from './flightLabRooms'
 import {LabStage,labAngles,labFocus} from './flightLabStage'
 import {annotations} from './flightLabViz'
 import {LabDeck,speeds} from './flightLabDeck'
@@ -30,7 +30,7 @@ function selection(b,skin,direct){
  const tone=variant(id)?integer(query,'skin',0,1,+(id===b&&!!skin)):0
  return {b:id,skin:tone,index:idx,pin,focus:integer(query,'focus',0,labFocus.length-1),
   room,mode,weather:integer(query,'wind',0,labWeather.length-1,rooms[room]?.wind||0),strength:integer(query,'force',50,175,100),
-  viewMode:integer(query,'view',0,roomCameras.length-1,1),other:query.get('start')==='1',
+  viewMode:integer(query,'view',0,roomCameras.length-1,1),other:integer(query,'start',0,room>1?2:1,0),
   inspect:query.get('inspect')==='1',clean:query.get('clean')==='1',
   flow:query.has('flow')?query.get('flow')==='1':mode>0,inertia:query.get('lock')!=='1',
   angle:max(0,camera-1),layout:pin>=0?'pair':camera?'one':'quad',trace:query.get('trace')==='1',metric:query.get('metric')==='1',
@@ -47,9 +47,12 @@ export class FlightLab{
    this.index=0;this.pin=-1;this.speed=3;this.play=true
    if(this.layout==='pair')this.layout='one'
   }
+  this.roomClock=new RoomClock(labHz,direct&&this.room?queryString().get('rate'):1)
+  this.armStart()
+  this.emitPose=(dt,save)=>this.stage.tape.stepLive(this.keys,dt,save)
   this.keys=new Set()
   this.buffered=new Set()
-  this.count=labFrames;this.acc=0;this.partial=0
+  this.count=labFrames;this.acc=0
   this.sound=!!this.room&&!prefs.mute&&prefs.fx>0;this.windPanel=false
   this.roomZoom=prefs.zoom||100
   this.listeners=new AbortController()
@@ -77,14 +80,21 @@ export class FlightLab{
   this.observer.observe(this.ui.dock)
  }
  get inside(){return !!(this.room&&this.live)}
- enterRoom(room,reset=false,other=false){
+ armStart(){
+  this.holdNext=null
+  this.primed=this.inside&&this.room>1&&this.other===2
+  if(this.primed){this.roomClock.frozen=true;this.play=false}
+ }
+ enterRoom(room,reset=false,other=0){
   if(!(room>=1&&room<rooms.length))return
   this.other=other
   if(reset&&this.inside&&this.room===room&&!this.pending&&this.stage.tape?.retake(this.weather,this.strength,other)){
    this.silence();this.stopRequested=false
    this.stage.roomView.retake(this.stage.tape)
-   this.acc=this.partial=this.index=this.cursor=0;this.count=1
+   this.roomClock.reset()
+   this.acc=this.index=this.cursor=0;this.count=1
    this.play=true;this.last=now();this.dirty=true;this.epoch++
+   this.armStart()
    this.buffered.clear()
    for(const code of this.keys)this.buffered.add(code)
    this.ui.refresh(true);this.storeRoom()
@@ -110,8 +120,9 @@ export class FlightLab{
   if(this.skin)q.set('skin',this.skin)
   if(this.weather!==rooms[this.room].wind)q.set('wind',this.weather)
   if(this.strength!==100)q.set('force',this.strength)
+  if(this.roomClock.rate!==1)q.set('rate',this.roomClock.rate)
   if(this.viewMode!==1)q.set('view',this.viewMode)
-  if(this.other)q.set('start',1)
+  if(this.other)q.set('start',this.other)
   if(this.inspect)q.set('inspect',1)
   if(this.bare)q.set('clean',1)
   history.replaceState({},'',url.href)
@@ -127,10 +138,12 @@ export class FlightLab{
  }
  choose(b,skin=0,rewind=false){
   if(!(b>=0&&b<birds.length))return
-  this.silence();this.keys.clear();this.buffered.clear();this.acc=this.partial=0;this.stopRequested=false
+  this.silence();this.keys.clear();this.buffered.clear();this.acc=0;this.stopRequested=false
+  this.roomClock.reset()
   this.live=this.mode===2
   if(this.live){
    this.play=true;this.pin=-1;rewind=true
+   this.armStart()
    if(this.layout==='pair')this.layout='one'
   }
   this.count=labFrames
@@ -153,9 +166,10 @@ export class FlightLab{
  }
  engage(code,down){
   if(!down){this.keys.delete(code);return}
-  if(!this.live||!this.play||this.keys.has(code))return
+  if(!this.live||!this.play&&!this.roomClock.frozen||this.keys.has(code))return
   this.keys.add(code)
-  if(this.pending||!this.stage.tape?.ready){
+  if(this.primed&&!code.startsWith('Shift')&&!this.pending&&this.stage.tape?.ready)this.holdRoom(false)
+  if(this.pending||!this.stage.tape?.ready||this.roomClock.frozen){
    this.buffered.add(code)
    return
   }
@@ -166,27 +180,47 @@ export class FlightLab{
   if(code==='KeyX')this.stage.tape?.pilot?.flight.hop()
   if(this.inside&&code==='KeyZ')this.stage.roomView?.perch(this,this.stage.tape)
  }
- record(dt){
-  const tape=this.stage.tape
-  this.acc+=dt*labHz*speeds[this.speed]
-  if(this.acc-this.partial<(this.inside?.067:1))return
-  tape.pilot.assist=prefs.flaps
-  if(this.inside){
-   // Render the live pose at the display cadence. Split at exact 60 Hz
-   // recording boundaries, never invent an interpolated skeleton pose.
+ flushKeys(){
+  for(const code of this.buffered)this.pulse(code)
+  this.buffered.clear()
+ }
+ holdRoom(step){
+  if(!this.inside)return
+  if(this.pending||!this.stage.tape?.ready){this.holdNext=step;return}
+  this.primed=false
+  const timer=this.roomClock
+  if(!step&&timer.frozen){
+   timer.frozen=false
+   this.flushKeys()
+   this.toggle()
+  }else{
+   const tape=this.stage.tape
+   this.pause()
    this.ui.room.consume()
-   while(this.acc>=.963){
-    tape.stepLive(this.keys,(1-this.partial)/labHz,true)
-    this.acc--;this.partial=0
-   }
-   if(this.acc-this.partial>.067){
-    tape.stepLive(this.keys,(this.acc-this.partial)/labHz,false)
-    this.partial=this.acc
-   }
-  }else while(this.acc>=1){tape.stepLive(this.keys);this.acc--}
-  this.count=tape.frames.length
+   tape.pilot.assist=prefs.flaps
+   this.flushKeys()
+   timer.hold(this.emitPose,step)
+   this.recorded()
+  }
+  this.dirty=true;this.ui.room.clock()
+ }
+ recorded(){
+  this.count=this.stage.tape.frames.length
   this.cursor=this.index=this.count-1
   this.dirty=true
+ }
+ record(dt){
+  const tape=this.stage.tape
+  tape.pilot.assist=prefs.flaps
+  if(this.inside){
+   this.ui.room.consume()
+   if(!this.roomClock.advance(dt,this.emitPose))return
+  }else{
+   this.acc+=dt*labHz*speeds[this.speed]
+   if(this.acc<1)return
+   while(this.acc>=1){tape.stepLive(this.keys);this.acc--}
+  }
+  this.recorded()
  }
  seal(){
   const tape=this.stage.tape
@@ -194,6 +228,8 @@ export class FlightLab{
   if(this.pending||!tape?.ready){this.stopRequested=true;return}
   this.pause()
   if(this.inside){
+   this.roomClock.hold(this.emitPose)
+   this.speed=speeds.indexOf(this.roomClock.rate)
    this.ui.room.release()
    this.stage.finishRoom()
    this.bare=false;this.layout='quad';this.angles=resetAngles()
@@ -279,15 +315,17 @@ export class FlightLab{
    if(!ready)return
    this.count=tape.frames.length
    if(this.live){
-    for(const code of this.buffered)this.pulse(code)
-    this.buffered.clear()
+    if(this.holdNext!==null)this.holdRoom(this.holdNext)
+    else if(this.primed&&[...this.buffered].some(code=>!code.startsWith('Shift')))this.holdRoom(false)
+    else if(this.play)this.flushKeys()
+    this.holdNext=null
    }
    this.ui.refresh(true);this.last=now()
    this.warm=this.last+859;this.warmFrames=4
    this.dirty=true
   }else if(this.play)this.advance(clamp((t-this.last)*.001,0,.088))
   this.last=t
-  if(this.stopRequested&&this.live&&this.count>1){this.stopRequested=false;this.seal()}
+  if(this.stopRequested&&this.live&&(this.count>1||this.roomClock.frozen)){this.stopRequested=false;this.seal()}
   if(this.pending||!this.dirty&&t>=this.warm&&this.warmFrames<=0)return
   this.dirty=false
   if(this.warmFrames>0)this.warmFrames--
@@ -389,8 +427,16 @@ export class FlightLab{
    case'room':this.enterRoom(k);return
    case'desk':this.desk();return
    case'linkRoom':this.copy(this.storeRoom());return
+   case'rate':
+    if(!this.inside)return
+    if(roomRates.includes(k))this.roomClock.rate=k
+    else this.roomClock.cycle(k===-1?-1:1)
+    this.storeRoom();this.ui.room.clock();this.dirty=true
+    return
+   case'holdRoom':this.holdRoom(false);return
+   case'stepRoom':this.holdRoom(true);return
    case'resetRoom':this.enterRoom(this.room,true,this.other);return
-   case'swap':this.enterRoom(this.room,true,!this.other);return
+   case'swap':this.enterRoom(this.room,true,nextStart(this.room,this.other));return
    case'camera':
     this.viewMode=Number.isInteger(k)?k:(this.viewMode+1)%roomCameras.length
     this.storeRoom()

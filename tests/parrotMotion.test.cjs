@@ -1136,3 +1136,56 @@ test('An uphill hand clears the old rail while the floor sensor looks past it',(
    close(a.pose.r.low,0)
  }
 })
+
+test('The lower wing keeps its ground clearance as touchdown removes flight authority',()=>{
+ const {stroke}=m.exports,dt=1/60
+ for(const sign of [-1,1])for(let b=0;b<6;b++){
+   const a=actor(b)
+   for(let i=-28;i<24;i++){
+     const age=i*dt,fly=i<0
+     const bank=sign*(fly?.76:.76*Math.exp(-age*12))
+     const d={phase:6.283,landingTime:Math.max(-age,0),clearance:Math.max(-age*2,0),span:1,
+       pressure:1,incidence:.17,cruise:1,power:0,perch:false,impact:i===0?.37:0}
+     const p=pose(a,2+age,dt,fly,false,false,0,bank,fly?1:0,fly?1:0,d)
+     for(const [j,w] of p.m.wings.entries()){
+       const side=j?1:-1
+       const sample=input=>stroke({},a.clock,w.open,p.air,p.slide,p.flare,p.bank,side,input)
+       const high=sample({...w,plane:0,hinges:undefined}),guard=sample({...w,hinges:undefined})
+       if(side===-sign){
+         // The small bilateral brace protects the inner secondaries,
+         // but the upper hand never takes the extra bank correction.
+         assert.ok(Math.abs(guard.upper-high.upper)<.098)
+         assert.ok(Math.abs(guard.ulna-high.ulna)<.047)
+         assert.ok(Math.abs(guard.hand-high.hand)<.034)
+       }
+       if(i< -13||i>=16){
+         close(guard.upper,high.upper)
+         close(guard.ulna,high.ulna)
+         close(guard.hand,high.hand)
+       }
+       if(i===2&&side===sign){
+         close(w.plane,1)
+         assert.ok(guard.upper>high.upper+.17)
+         assert.ok(guard.ulna>high.ulna+.16)
+         assert.ok(guard.hand>=high.hand&&guard.hand>.079)
+       }
+       sample(w)
+     }
+   }
+   close(a.pose.r.low,0)
+ }
+})
+
+test('A rail is not a flat landing surface and does not spread the floor correction under a folded wing',()=>{
+ for(let b=0;b<6;b++){
+   const a=actor(b),dt=1/60
+   for(let i=-25;i<15;i++){
+     const fly=i<0
+     const d={landingTime:Math.max(0,-dt*i),clearance:Math.max(0,-.018*i),span:1,
+       grade:.32,rodYaw:.71,groundRoll:.24,perch:!fly,supportRadius:fly?0:.023}
+     const p=pose(a,1+i*dt,dt,fly,false,false,0,.51,1,1,d)
+     for(const w of p.m.wings)close(w.plane,0)
+     if(!fly)close(p.r.low,0)
+   }
+ }
+})

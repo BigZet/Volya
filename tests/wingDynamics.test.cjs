@@ -184,3 +184,70 @@ test('A launch from a moving perch preserves platform velocity and starts at the
  assert.ok(first.air&&first.force>0&&first.v<3)
  assert.equal(f.strokes,1)
 })
+
+function overSurface({b=0,height=.135,yaw=0,slab,velocity=12.3,forward=1,hz=120}={}){
+ const {f,world,step}=testPilot(b,false,hz)
+ f.p.y=height+(slab?10:0);f.v.z=-velocity;f.yaw=yaw
+ if(slab)world.boxes.push(slab)
+ const energy=()=>f.p.y+f.v.lengthSq()/23.6
+ const initial=energy()
+ for(let n=0;n<Math.round(.2*hz);n++){
+   const before=energy()
+   step({forward,assist:2})
+   assert.ok(energy()<=before+1e-6,'No power stroke or wind in this pass')
+ }
+ const {port:l,starboard:r}=f.wings
+ return {l:l.skirt,r:r.skirt,bias:f.drive.leftLoad-f.drive.rightLoad,roll:f.lean,
+   skim:f.skim,loss:initial-energy(),yaw:f.yaw,fly:f.fly}
+}
+test('Only the portions of a roof beneath each wing reduce induced drag, and banking mirrors across its edge',()=>{
+ for(let b=0;b<6;b++){
+  const left=overSurface({b,slab:[-15,0,-30,-.025,10,5]})
+  const right=overSurface({b,slab:[.025,0,-30,15,10,5]})
+  const centre=overSurface({b,slab:[-15,0,-30,15,10,5]})
+  const rail=overSurface({b,slab:[-.012,0,-30,.012,10,5]})
+  assert.ok(left.l>.12&&right.r>.12&&left.r===0&&right.l===0)
+  assert.ok(left.bias>.003&&right.bias<-.003)
+  assert.ok(left.roll>.004&&abs(left.roll+right.roll)<1e-7)
+  assert.equal(centre.roll,0)
+  assert.ok(abs(centre.l-centre.r)<1e-8)
+  assert.equal(rail.skim,0)
+ }
+})
+test('Released steering preserves ground effect. It decays above a span and dissipates energy even near the surface',()=>{
+ const low=overSurface({height:.11,forward:0})
+ const high=overSurface({height:5,forward:0})
+ assert.ok(low.fly&&low.skim>.34&&low.loss>0&&low.loss<high.loss)
+ assert.equal(high.skim,0)
+ assert.equal(overSurface({velocity:4}).skim,0)
+})
+test('A fast bird eases a low turn before a tip touches the floor. Looking around remains independent',()=>{
+ for(const yaw of [-1,1])for(const hz of [96,120,240]){
+  const low=overSurface({height:.125,yaw,hz})
+  const high=overSurface({height:7,yaw,hz})
+  assert.equal(low.yaw,yaw)
+  assert.ok(low.fly&&abs(low.roll)<abs(high.roll)-.13)
+  assert.ok((low.l-low.r)*yaw>.2)
+ }
+})
+
+test('The first outdoor downstroke shares one finite force vector between height and forward speed',()=>{
+ for(let b=0;b<6;b++)for(const hz of [96,120,240]){
+  const launch=hold=>{
+   const {f,step}=testPilot(b,true,hz)
+   f.flap()
+   let peak=0,height=0
+   for(let i=0;i<Math.round(1.56*hz);i++){
+    step({forward:1,up:i<hold*hz,assist:2})
+    peak=Math.max(peak,Math.hypot(f.flapRise,f.flapRun)*hz/11.8)
+    height=Math.max(height,f.p.y)
+   }
+   assert.equal(f.strokes,1)
+   return {peak,height}
+  }
+  const tap=launch(.022),full=launch(.6)
+  assert.ok(full.peak>3.1&&full.peak<6.65,'peak g '+full.peak)
+  assert.ok(full.height<2.1&&full.height>tap.height+.19,'single stroke '+full.height)
+  assert.ok(tap.height>.42&&tap.peak<full.peak)
+ }
+})

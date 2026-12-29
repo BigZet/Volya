@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {strokeWork} from './wingDynamics'
+import {surfaceFlight} from './surfaceFlight'
 import {supportFactor} from './wingPulse'
 import {freeFlight} from './flightPolar'
 import {initAir,finishBeat,planforms,rise} from './airSense'
@@ -64,6 +65,8 @@ export function land(f,y){
  }
  f.fly=false;f.land=f.flare=f.glide=f.flaps=f.rise=f.dash=f.rebound=f.v.y=0
  f.skim=f.pullout=f.diveLoad=f.diveDepth=0
+ f.wings.port.skirt=f.wings.starboard.skirt=0
+ f.wings.port.bankLimit=f.wings.starboard.bankLimit=1
  f.stroke=-1;f.grace=f.updraft=f.overrun=f.buffered=0;f.drive.rate=0;f.queued=false
  f.rollRate=f.bankVelocity=0;f.pivoting=false
  f.pulse=f.nextPulse=f.followPulse=null;f.muscleFill=1
@@ -243,10 +246,7 @@ export function integrate(f,dt,keys,s){
   const clear=zone===1?2.87:zone===2?1.69:small?.324:.613
   // Lift close to a surface reduces the sink rate only on a fast pass.
   // Descend or brake to deliberately set down instead of floating.
-  const skirt=(zone===1?.79:.59)*[1,.76,.62,.91,1,.69][b]
-  const groundEffect=zone&&!down&&!airBrake&&climbBias>-.26&&forward>.21?
-    step(skirt-agl,0,skirt*.82)*step(speed,.64,1.04)*(1-step(abs(v.y),climb*.41,climb*.93)):0
-  f.skim=damp(f.skim,groundEffect,13,dt)
+  surfaceFlight(f,dt,speed,climb,down||airBrake||climbBias<-.26)
   const approach=step(clear-agl,0,clear)*step(-v.y+.04,.03,.38*climb)*(1-.89*f.skim)
   const nearSurface=step(clear*.56-agl,0,clear*.56)
   f.flare=damp(f.flare,Math.max(approach,f.brake*.67)*(1-.57*f.tuck),13,dt)

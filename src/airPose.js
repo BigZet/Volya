@@ -72,7 +72,12 @@ export function transfer(a,flight,fly,landing,dt){
  r.twist=fly?Math.sign(twist)*sin(.5*twist)**2:0
  r.candle=fly?clamp(flight?.candle||0,0,1):damp(r.candle||0,0,17,dt)
  r.turn=damp(r.turn||0,fly?clamp(.414*yawSpeed,-1,1):0,16,dt)
- r.low=fly&&Number.isFinite(flight?.clearance)?1-ease(flight.clearance,.046,.387):0
+ // A flat landing surface stays under both hands until the elbow is
+ // tucked. In a turn the breast may still be banked after the toes plant.
+ const plane=flight&&!flight.perch&&!flight.supportRadius&&!flight.climb&&!flight.invert
+ const gap=flight?.clearance
+ r.low=fly&&Number.isFinite(gap)?1-ease(gap,.046,.387):!fly&&plane?1-ease(downTime,.088,.236):0
+ r.plane=plane&&!flight.grade&&!flight.rodYaw?r.low:0
  // The old perch is still beneath the tips on a touch-and-go even
  // when the floor ray has already switched to the ground below.
  if(springing)r.low=max(r.low,.596*(1-ease(r.bounce,.068,.236)))
@@ -102,7 +107,7 @@ export function attitudes(m,r){
   w.windup=r.windup;w.release=r.extension
   w.flow=r.flow;w.follow=r.afterbeat
   w.brakeArc=r.brakeArc;w.shock=r.shock||0
-  w.sweep=r.sweep;w.near=r.low;w.touch=r.contact
+  w.sweep=r.sweep;w.near=r.low;w.touch=r.contact;w.plane=r.plane
   w.vy=r.vy;w.turn=r.turn;w.surf=r.surf
   if(r.bounce===0)w.releaseSide=w.railSide||0
   w.kick=r.bounce==null?0:(w.releaseSide||0)*ease(r.bounce,0,.033)*(1-ease(r.bounce,.127,.237))

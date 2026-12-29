@@ -187,14 +187,36 @@ export function drawTimeline(m){
  if(!frames?.length||!stage.tape.ready)return
  const count=frames.length,marks=m.chapters
  const x=k=>k*w/max(1,count-1),base=h-5
+ cueTimeline(m)
  // The trace is vertical speed. Short ticks mark wing strokes, the white
  // diamonds are actual seat contacts reported by Flight.
  c.save();c.lineJoin='round';c.lineCap='round'
- const y=f=>h*.44-h*.392*clamp(f.v.y/(m.mode?16:8.5),-1,1)
+ let scale=m.mode?16:8.5,force=2
+ if(m.flow){
+  // The press of space, the power stroke and the peak of climb are
+  // separate events. This band is integrated work from Flight, with no
+  // reliance on key repeat, nominal frequency or the animation clock.
+  scale=1
+  for(const f of frames){
+   force=max(force,f.power.length())
+   scale=max(scale,abs(f.v.y))
+  }
+  c.beginPath();c.moveTo(0,base)
+  for(let i=0;i<count;i++)c.lineTo(x(i),base-(h-9)*frames[i].power.length()/force)
+  c.lineTo(w,base)
+  const glow=c.createLinearGradient(0,0,0,base)
+  glow.addColorStop(0,'#ffb34eab');glow.addColorStop(1,'#ffb34e25')
+  c.fillStyle=glow;c.fill()
+  c.globalAlpha=.87;stroke(c,amber,1.22)
+  line(c,[0,h*.44],[w,h*.44]);stroke(c,'#90ece737',.85)
+  c.globalAlpha=1
+ }
+ const y=f=>h*.44-h*.392*clamp(f.v.y/scale,-1,1)
  const ink=c.createLinearGradient(0,0,w,0)
  for(let i=0;i<marks.length;i++){
   const a=clamp(marks[i][0]/count,0,1),b=clamp((marks[i+1]?.[0]||count)/count,0,1)
-  const hue=i===labChapter(m.index,m.mode)?'#ffcd78':'#6aa79f'
+  const active=i===labChapter(m.index,m.mode)
+  const hue=m.flow?(active?'#98eeef':'#72bfcb'):active?'#ffcd78':'#6aa79f'
   ink.addColorStop(a,hue);ink.addColorStop(b,hue)
  }
  c.beginPath()
@@ -208,7 +230,7 @@ export function drawTimeline(m){
  }
  for(const v of stage.tape.reel.events){
   const px=x(v.i-frames[0].i)
-  if(v.kind==='beat'){
+  if(v.kind==='beat'&&!m.flow){
    line(c,[px,h-12],[px,base-1]);stroke(c,amber,1.57)
   }
   if(v.kind==='seat'||v.kind==='jump'){
@@ -216,4 +238,51 @@ export function drawTimeline(m){
   }
  }
  c.restore()
+}
+
+// Hovering the curve inspects a sample without altering the current
+// view or changing the pinned comparison. The slider remains native.
+function cueTimeline(m){
+ const ui=m.ui,rail=ui.Chart.parentElement
+ if(!rail||!ui.Time)return
+ const details=m.flow?'Бирюзовая кривая показывает скорость по вертикали. Золотые пики показывают силу взмаха.':
+   'Кривая показывает вертикальную скорость. Деления отмечают начало взмахов.'
+ rail.removeAttribute('title')
+ ui.Time.setAttribute('aria-description',details+' Перетащите для выбора кадра.')
+ if(ui.probe){
+  if(ui.probe.tape!==m.stage.tape||ui.probe.flow!==m.flow)ui.probe.clear()
+  return
+ }
+ const hint=document.createElement('div'),stem=document.createElement('i')
+ hint.className='flProbe';stem.className='flProbeRuler'
+ hint.setAttribute('aria-hidden','true')
+ hint.innerHTML='<strong></strong><span></span><b></b>'
+ rail.append(stem,hint)
+ const [stamp,travel,pulse]=hint.children
+ let slot=-1
+ const clear=()=>{slot=-1;hint.hidden=stem.hidden=true}
+ const probe=ui.probe={clear}
+ clear()
+ function read(e){
+  const tape=m.stage.tape
+  if(!tape?.ready||m.live||m.pending||m.bare)return clear()
+  const rect=rail.getBoundingClientRect()
+  if(!rect.width)return
+  const n=tape.frames.length-1
+  const index=clamp(round((e.clientX-rect.left)*n/rect.width),0,n)
+  if(slot===index&&probe.tape===tape&&probe.flow===m.flow)return
+  const f=tape.frames[index]
+  if(!f?.power)return clear()
+  probe.tape=tape;probe.flow=m.flow;slot=index
+  const x=index*rect.width/max(1,n)
+  const vy=f.v.y
+  stamp.textContent=seconds(index)+' · '+(index+1)
+  travel.textContent=(abs(vy)<.005?'↕ ':vy<0?'↓ ':'↑ ')+decimal(abs(vy),2)+' м/с'
+  pulse.textContent='Взмах '+decimal(f.power.length(),2)+' g'
+  stem.style.left=x+'px'
+  hint.hidden=stem.hidden=false
+  hint.style.left=clamp(x-hint.offsetWidth*.5,0,max(0,rect.width-hint.offsetWidth))+'px'
+ }
+ for(const type of ['pointermove','pointerdown','pointerenter'])ui.Time.addEventListener(type,read)
+ for(const type of ['pointerleave','pointercancel','lostpointercapture'])ui.Time.addEventListener(type,clear)
 }

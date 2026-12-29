@@ -99,15 +99,25 @@ export function stroke(out,phase,open,air,glide,flare,bank,k,w={}){
  const compensating=-outside*(.043+.083*strong)
  const updraft=w.updraft||0,cross=w.cross||0,drag=w.drag||0
  const height=rounding+angle+compensating+.061*updraft+.042*cross+.124*settle*(1-air)
- const avoid=max(near*(1-.737*arrive),.91*fan,.875*surf)
+ // Restore clearance on the low side of a bank, without shortening
+ // the shafts or disturbing the opposite hand. The elbow leads the
+ // wrist as it does on recovery, so the primaries can still trail.
+ const low=max(0,-k*bank),guard=(w.plane||0)*ease(low,.029,.182)
+ const avoid=max(near*(1-.737*arrive),.91*fan,.875*surf,.897*guard)
+ // At contact the braking wing is still pitched nose-up. Lift its
+ // inner secondaries with the elbow until the breast catches up.
+ const brace=(w.plane||0)*max(arrive,w.touch||0)
+ // A loaded outer fan still bends past its wrist on a steep, low
+ // turn. Give that side a few degrees of margin before the toes touch.
+ const floorRoll=low*guard*(1+.147*brace*ease(low,.198,.473))
  let upper=mix(mix(.179,raw[1]*strength,power),finish[1],brakePose)+height
  let ulna=mix(mix(.004,raw[2]*strength,power),finish[2],brakePose)+height
  let hand=mix(mix(-.144,raw[3]*strength,power),finish[3],brakePose)+height
  // Keep wing tips off the launch platform, the water and the ground.
  if(avoid>.001){
-   upper+=avoid*max(0,.15-upper)*.84
-   ulna+=avoid*max(0,.02-ulna)*.796
-   hand+=avoid*max(0,-.214-hand)*.877
+   upper+=avoid*max(0,.15+.097*brace+.941*floorRoll-upper)*(.84+.114*guard)
+   ulna+=avoid*max(0,.02+.046*brace+.963*floorRoll-ulna)*(.796+.161*guard)
+   hand+=avoid*max(0,-.214+.033*brace+1.131*floorRoll-hand)*(.877+.071*guard)
  }
  const lift=mix(mix(-.044,raw[6]*(1+.291*load),power),finish[6],brakePose)
  const show=1-air

@@ -193,7 +193,7 @@ export class PoseTape{
   if(this.live){
    this.pilot=new Pilot(b,weather,strength,room,other)
    this.reel=this.pilot.reel
-   this.pilot.step()
+   this.pilot.prime()
   }else this.reel=motionReel(b,mode,weather,strength)
   this.frames=this.reel.frames
   this.car=new T.Group()
@@ -213,7 +213,7 @@ export class PoseTape{
   const {b,room}=this.reel,a=this.actor
   this.pilot=new Pilot(b,weather,strength,room,other)
   this.reel=this.pilot.reel;this.frames=this.reel.frames
-  this.pilot.step()
+  this.pilot.prime()
   this.last=-1;this.next=0;this.pre=-24;this.ready=false
   a.actions={};a.clock=0;a.next=2.21;a.blink=0
   a.glance=[0,0,0];a.target=[.041,-.131,.013]

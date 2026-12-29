@@ -215,6 +215,7 @@ export class RoomView{
   if(m.bare)this.sight.mesh.visible=false
   this.tufts?.step(f,dt,!m.bare)
   this.trace.step(tape,sample,game.sense&&f.subject)
+  game.timeScale=m.roomClock.rate
   if(m.sound&&m.play)monitorFlight(game,dt,cam)
   renderer.setScissorTest(false)
   const size=renderer.getSize(this.size??=new T.Vector2())

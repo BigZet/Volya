@@ -162,7 +162,8 @@ export class Pilot{
   this.rig=new TrackingRig(labHz)
   this.controls=new Set()
   if(room){
-   const {f,s:session,def}=makeRoomFlight(b,room,other,weather,strength,kind=>events.push({i:this.i,kind}))
+   const {f,s:session,def,low}=makeRoomFlight(b,room,other,weather,strength,kind=>events.push({i:this.i,kind}))
+   this.low=low
    this.flight=f;this.s=session
    if(def.pole){
     const {h,r,z}=def.pole
@@ -178,6 +179,19 @@ export class Pilot{
   this.reel={b,frames,events,supports,peak,height:f.height,span:halfSpan[b]*2,free:true}
  }
  weather(index,strength){setWeather(this.flight,this.s,index,strength)}
+ prime(){
+  if(!this.low)return this.step()
+  // The very first low pass frame is the spawn pose. Keep its exact
+  // clearance and velocity while shader compilation and rig warmup run.
+  const f=this.flight
+  f.shoulders(1/labHz)
+  const initial=record(f,0,{})
+  initial.pushRun=initial.pushRise=initial.time=initial.slot=0
+  this.rig.sample(f,initial,null)
+  this.i=1;this.seconds=0;this.latest=initial
+  this.reel.frames.push(initial)
+  return initial
+ }
  step(pressed=this.controls,seconds=1/labHz,save=true){
   const f=this.flight,{frames,events,peak}=this.reel
   const keys=pressed===null?automatic(f,this.i):controlled(f,pressed,seconds)
