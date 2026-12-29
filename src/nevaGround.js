@@ -9,6 +9,8 @@ import {rainProgram} from './nevaPuddles'
 import {water} from './land'
 import {Panorama,coords,district} from './nevaMesh'
 import {WALK,ROAD,RIVER,canals,roads,bridges,inList,wet,heightAt} from './nevaPlan'
+import {openingBridge} from './nevaDrawbridge'
+import {palaceBridge} from './nevaPalaceBridge'
 
 const basalt=0x4e535a,iron=0x273939,brass=0xaf9566
 const apron=[-342,-362,362,341]
@@ -165,7 +167,14 @@ function tidewall(w,root,m,data,side){
   q.box(0,h-.115,-.178,len,.32,.515,m.stone,0xc9bab6,15)
   q.box(0,h+.106,-.171,len,.162,.574,m.stone,0xe8dad5,31)
   if(!far&&len>1){
-   rail(w,q,m,0,h+.183,-.177,len-.061,.971,'Парапет набережной')
+   // Opening in the north quay for the brig's folding gangway.
+   const span=(a,b)=>rail(w,q,m,sign*((a+b)*.5-x),h+.183,-.177,b-a-.061,.971,'Парапет набережной')
+   if(!side&&sign===1&&v===-103&&start<46&&end>49){span(start,46.6);span(48.2,end)}
+   else if(!side&&(v===101||v===116)&&start< -84&&end> -74){
+    const ladder=-79.04-3.461*sign
+    span(start,ladder-.509);span(ladder+.509,end)
+   }
+   else rail(w,q,m,0,h+.183,-.177,len-.061,.971,'Парапет набережной')
   }
  }
  if(far)return
@@ -178,6 +187,8 @@ function tidewall(w,root,m,data,side){
 }
 function bridge(w,q,m,data){
  let [a,b,c,d,style,dir]=data
+ if(style==='arch'&&dir==='z'&&a===-49.83)return openingBridge(w,q,m,data,rail)
+ if(style==='draw'&&dir==='z')return palaceBridge(w,q,m,rail)
  let x=(a+c)*.5,z=(b+d)*.5
  const along=dir==='x',walkway=style==='pedestrian',draw=style==='draw'
  let span=along?c-a:d-b,width=along?d-b:c-a

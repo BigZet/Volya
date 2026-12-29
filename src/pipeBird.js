@@ -1,9 +1,16 @@
+import {remember} from './disposition'
 import * as T from 'three'
 import {V,PI,TAU,rng,mesh,mat,flat,group,oval,box,pipe,rod,ring,grid,pack,tex,canvasTex,dispose} from './geo'
 import {clamp} from './shared'
+import {hookBill} from './clingPose'
 import {pose} from './posture'
+import {reachFriend} from './duetPose'
+import {tossAtBill} from './nutPlay'
+import {present} from './care'
+import {toolWing,toolLeg} from './clockwork'
+import {eyeRig} from './cockpit'
 
-const {damp,smoothstep}=T.MathUtils
+const {damp}=T.MathUtils
 const {sin,cos,abs}=Math
 function enamel(skin){
  const map=tex('enamel'+skin,()=>{
@@ -33,7 +40,18 @@ function enamel(skin){
   t.wrapS=t.wrapT=T.RepeatWrapping
   return t
  })
- return mat(0xffffff,.44,.31,{map,bumpMap:map,bumpScale:.00049,vertexColors:true})
+ const surface=mat(0xffffff,.432,.367,{map,bumpMap:map,bumpScale:.00049,vertexColors:true})
+ surface.onBeforeCompile=shader=>{
+   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    // The paint is broken through to bare steel around sharp edges.
+    float coat=dot(vColor.rgb,vec3(.39,.46,.15));
+    float tooth=sin(142.*vMapUv.x+21.*vMapUv.y)*sin(161.*vMapUv.y+54.*vMapUv.x);
+    float chipped=1.-smoothstep(.259,.41,coat+.14*tooth);
+    vec3 nick=mix(vec3(.021,.017,.016),vec3(.337,.293,.255),smoothstep(.05,.4,coat));
+    diffuseColor.rgb=mix(diffuseColor.rgb,nick,chipped);
+   `).replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\n metalnessFactor=mix(metalnessFactor,.793,chipped);')
+ }
+ return surface
 }
 // Silhouette is in the yz plane. The crown, jaw and two levers have
 // independent pivots and a common pin. Worn edges are baked into vertices.
@@ -125,31 +143,25 @@ function machine(g,skin){
  return moving
 }
 
-function toolFan(parent,k,skin){
- const shoulder=group(parent,k*.027,0,.006),arm=group(shoulder)
- const iron=mat(0xcac8c2,.28,.81),graphite=mat(0x4f545f,.42,.75)
- const m=mat(skin?0x276abf:0xa61a11,.48,.35)
- rod(arm,[0,0,0],[k*.144,0,.005],.0122,m,9,.019)
- rod(arm,[k*.068,-.003,.018],[k*.212,-.003,.044],.009,graphite,9,.016)
- const rivet=(x,y,z,r)=>{
-  rod(arm,[x,y-.013,z],[x,y+.01,z],r,iron,19)
-  rod(arm,[x,y+.009,z],[x,y+.014,z],r*.79,graphite,6)
- }
- rivet(k*.011,0,0,.021)
- rivet(k*.159,-.001,.016,.018)
- for(let i=0;i<8;i++){
-  let u=i/7
-  const bone=group(arm,k*(.162-.121*u**2),i*.0025-.01,.01)
-  bone.rotation.y=k*(.193-u*1.521)
-  const len=.209+.048*sin(PI*(u+.12))-.035*u
-  const sp=group(bone);sp.rotation.z=k*-PI/2
-  rod(sp,[0,0,0],[0,len-.011,0],.013,i%3?iron:m,8,.011).scale.x*=.38
-  rod(sp,[0,.013,0],[0,len-.024,0],.007,graphite,8,.0058).scale.x*=.92
-  ring(sp,0,len,0,.016,.0054,iron,12).rotation.y=PI/2
-  ring(sp,0,len,0,.011,.0028,graphite,6).rotation.y=PI/2
- }
- pack(arm)
- return shoulder
+// The pivot pin doubles as a jewelled inspection lens. It keeps the
+// size and six-sided retaining nut of the real hinge.
+function bearing(head,k,skin){
+ const turn=group(head,k*.0286,0,0)
+ turn.rotation.y=k*PI/2
+ const rim=mat(skin?0xc0c1ba:0xa68c59,.31,.681)
+ const chromed=mat(0x302a25,.31,.681)
+ const lens=mat(0x171719,.164,.391)
+ ring(turn,0,0,0,.0114,.00173,rim,28)
+ ring(turn,0,0,.0007,.00828,.00141,chromed,12)
+ const glass=oval(turn,0,0,.00054,.0078,.0078,.0027,lens,18)
+ glass.castShadow=false
+ pack(turn)
+ const highlight=group(turn,0,0,.00306)
+ const glint=flat(0xffefcf)
+ oval(highlight,-.003,.002,.00029,.00214,.00109,.00031,glint,10).rotation.z=.591
+ oval(highlight,.001,.004,0,.00083,.00077,.00021,glint,8)
+ pack(highlight)
+ return highlight
 }
 export class PipeBird{
  constructor(scene,skin){
@@ -158,51 +170,74 @@ export class PipeBird{
   this.pivot=group(this.root);this.body=group(this.pivot)
   this.jaw=machine(this.body,skin)
   this.head=group(this.body,0,.061,-.009)
-  this.wings=[-1,1].map(k=>toolFan(this.pivot,k,skin))
+  this.pins=[-1,1].map(k=>bearing(this.head,k,skin))
+  this.wings=[-1,1].map(k=>toolWing(this.pivot,k,skin))
+  this.legs=[-1,1].map(k=>toolLeg(this.root,k,skin))
   this.phase=Math.random()*TAU
   this.actions={};this.glance=[0,0,0];this.target=[0,0,0];this.next=0
   this.clock=0;this.open=0;this.grasp=0
  }
- move(a,t){this.actions[a]=t}
+ move(id,t,relativeYaw){remember(this,id,t,relativeYaw)}
  update(t,dt,fly,walk,fast,pitch,lean=0,gliding=0,landing=0,flight=null){
-  let {shake,call,peck,dance,love,preen,step,beat,tilt,bank,air,thrust,spread,flap,slide,flare}=pose(this,t,dt,fly,walk,fast,pitch,lean,gliding,landing,flight)
-  const slideDown=!flight||flight.perch?1:0
-  this.grasp=damp(this.grasp,(1-air)*slideDown,14,dt)
-  const base=.168+.021*sin(t*2.33+this.phase)
-  this.pivot.position.set(0,.23-.148*this.grasp-.047*air+.022*abs(step)+.061*abs(beat)-.011*this.squash,.007-.04*(1-air))
-  this.body.position.z=-(.149-.059*air-.057*this.grasp)
-  this.body.position.y=0
-  this.body.rotation.x=base*(1-air)+tilt-.38*peck*(1-.61*air)+.058*abs(step)+.201*beat+.075*this.incline-.213*preen
-  this.body.rotation.y=this.glance[1]*.312+shake*.29*sin(t*12)+love*.306+.287*this.sight
-  this.pivot.rotation.z=bank-.021*step
-  this.jaw.rotation.x=-.063-call*(.214+.085*sin(28*t))-.112*peck-.044*dance-.074*abs(flap)*air-.065*love
+  const posture=pose(this,t,dt,fly,walk,fast,pitch,lean,gliding,landing,flight)
+  const {m,call,peck,dance,love,preen,step,beat,tilt,bank,air,flap,squash,grip,support}=posture
+  const postureGrip=this.postureGrip=T.MathUtils.damp(this.postureGrip??grip,grip,31,dt)
+  const onFloor=(1-air)*(1-postureGrip)
+  const landingLift=Math.max(0,support-.046)*.713*grip
+  const height=.325*(m.hop+posture.r.bodyShift-posture.r.compression-m.crouch)+.158-.039*postureGrip+.029*air+.009*abs(step)+.032*abs(beat)-.019*squash
+  // The handles pass behind a perch. On solid ground the wrench
+  // pitches forward as both spring-loaded feet come under the axle.
+  this.pivot.position.set(-.017*m.stow-.004*step,
+    height+landingLift-.057*peck*onFloor+.003*sin(t*3.51+this.phase)+.33*m.rise,
+    -.006*(1-air)+.325*m.translate)
+  this.pivot.position.addScaledVector(m.cling.delta,1/this.root.scale.x)
+  this.body.position.x=this.body.position.y=0
+  this.body.position.z=-.074-.014*air+.013*postureGrip-.017*preen
+  const swing=tilt+.402*posture.load.nod-.245*onFloor*(1-m.cling.weight)-.109*peck-.132*m.nap+.229*m.yawn+.023*sin(t*2.33+this.phase)+.042*abs(step)+.114*beat+.041*this.incline-.103*preen
+  const yaw=(this.glance[1]*.288+m.greet*.144+.42*m.tuck*m.nap+.638*posture.mood.yaw-.253*(this.brush?.side||0)*preen+love*.231+.284*this.sight)*(1-m.cling.lock)
+  this.body.rotation.set(swing,yaw,.03*m.shiver,'YXZ')
+  if(this.duet){
+   this.body.rotation.y+=this.duet.facing*this.duet.mix
+   this.body.rotation.x+=this.duet.arc*.431*this.duet.mix
+  }
+  this.pivot.rotation.z=bank-.024*step
+  reachFriend(this)
+  present(this,this.care)
+  tossAtBill(this)
+  hookBill(this)
+  this.jaw.rotation.x=-.042-Math.max(.463*posture.load.gape,.296*m.yawn+.199*posture.mood.gasp+.162*m.cling.gape+call*(.236+.082*sin(28*t))+.117*peck+.044*dance+.069*abs(flap)*air+.086*love+.12*m.reply+.091*(this.duet?.nibble||0)+.531*(this.care?.gape||0)+.511*(this.nut?.gape||0)+.127*preen*posture.nibble)
   for(let i=0;i<2;i++){
-   const k=i?1:-1,w=this.wings[i]
-   w.visible=spread>.016
-   if(!w.visible)continue
-   w.scale.setScalar(smoothstep(spread,.012,.83))
-   w.position.set(k*.024,.061,-.009).applyQuaternion(this.body.quaternion).add(this.body.position)
-   w.rotation.set(this.path*air*.42,k*(-1.25+1.18*spread+.11*flap),k*(.092+.749*flap+.18*flare),'XZY')
+   const pin=this.pins[i]
+   pin.position.x=.0023*clamp(yaw*2.4,-1,1)
+   pin.position.y=.0013*clamp(this.incline,-1,1)
+   pin.rotation.z=m.flick*.812-.423*peck+.34*beat
+   pin.visible=m.nap<.837
+   this.wings[i].update(this.body,t,posture,this.clock,m.wings[i])
+   this.legs[i].update(this.body,this.pivot,posture,i,this)
   }
  }
- dispose(){dispose(this.obj)}
+ dispose(){
+  this.splash?.mesh.dispose()
+  for(const w of this.wings)w.dispose()
+  for(const leg of this.legs)leg.dispose()
+  dispose(this.obj)
+ }
+}
+function toolCrown(root,skin){
+ const bill=group(root)
+ const finish=enamel(skin),steel=mat(0x74706b,.341,.682)
+ casting(bill,[[-.093,-.256],[-.117,-.194],[-.139,-.161],[-.154,-.153],[-.173,-.152],[-.196,-.162],[-.229,-.189],[-.263,-.228],[-.282,-.254],[-.272,-.269],[-.254,-.263],[-.205,-.222],[-.142,-.217]],.060,finish,.007)
+ casting(bill,[[-.207,-.176],[-.228,-.188],[-.265,-.228],[-.282,-.246],[-.282,-.256],[-.241,-.235],[-.225,-.204]],.062,steel,.0031)
+ for(let i=0;i<8;i++){
+   const k=i/7
+   rod(bill,[-.032,-.19-.052*k,-.23-.048*k],[.032,-.19-.052*k,-.23-.048*k],.00261,steel,4)
+ }
+ for(let k of [-1,1]){
+  pipe(bill,[[k*.027,-.172,-.131],[k*.027,-.147,-.163],[k*.027,-.157,-.197],[k*.027,-.193,-.235]],.00191,steel,16,6)
+ }
+ pack(bill)
+ return bill
 }
 export function toolBill(camera,skin){
- const o=group(camera)
- const m=mat(skin?0x2c65a7:0xc0291b,.45,.46)
- box(o,0,.001,-.035,.061,.039,.107,m,.014,3)
- const steel=mat(0x818890,.41,.82)
- box(o,0,.017,-.051,.056,.018,.072,steel,.006)
- for(let i=0;i<9;i++)box(o,0,.026,-.019-i*.0078,.053,.006,.006,0x52504d).rotation.x=.8
- for(let k of [-1,1])rod(o,[k*.022,.016,-.021],[k*.022,.016,-.083],.0021,steel,10)
- pack(o)
- o.traverse(c=>{if(c.isMesh){c.material=c.material.clone();c.material.userData.shared=false;c.castShadow=c.receiveShadow=false}})
- o.userData.animate=(f,t,elapsed,sway)=>{
-  const th=Math.tan(camera.fov*PI/360),hit=elapsed<=.33?sin(elapsed/.33*PI):0,drop=sway?sin(t*3.71)*.001:0
-  o.position.set(0,-.234*th-.021+hit*.015+drop,-.184+hit*.016)
-  o.scale.setScalar(.666*th/.68)
-  o.rotation.x=.109-hit*.123
-  o.rotation.z=-.15*f.lean
- }
- return o
+ return eyeRig(camera,skin,toolCrown,true)
 }

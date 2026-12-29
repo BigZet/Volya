@@ -22,6 +22,15 @@ import {avenuesTrees} from './nevaTrees'
 import {streets} from './nevaStreets'
 import {ground} from './nevaGround'
 import {boats} from './nevaFerries'
+import {regattaShip} from './nevaBrig'
+import {tramAvenue} from './nevaTramStops'
+import {cameraStand} from './nevaPhoto'
+import {easel} from './nevaEasel'
+import {sealPier} from './nevaTaxiWharf'
+import {canalDecor} from './nevaCanalDecor'
+import {lockHouse} from './nevaSluice'
+import {gullStage} from './nevaGullStage'
+import {garage} from './nevaGarage'
 import {yards} from './nevaYards'
 import {islandVisibility} from './isleVisibility'
 import {streetLighting} from './nevaOcclusion'
@@ -34,12 +43,12 @@ function blueHour(w){
  sky.mapping=T.EquirectangularReflectionMapping
  scene.background=scene.environment=sky
  scene.environmentRotation.y=scene.backgroundRotation.y=-.193
- scene.backgroundIntensity=1.297
- scene.environmentIntensity=.896
- scene.fog=new T.FogExp2(0xc0ccd2,.00667)
+ scene.backgroundIntensity=1.155
+ scene.environmentIntensity=.854
+ scene.fog=new T.FogExp2(0xa6bacd,.00456)
  const day=scene.children.find(o=>o.isHemisphereLight)
- day.color.setHex(0xbacee7)
- day.groundColor.setHex(0xe6c1a9)
+ day.color.setHex(0xb8cff0)
+ day.groundColor.setHex(0xe4c6b5)
  day.intensity=1.162
  const fill=scene.children.find(o=>o.isDirectionalLight&&o!==w.sun)
  fill.color.setHex(0xc1d5f2)
@@ -47,7 +56,7 @@ function blueHour(w){
  fill.position.set(-6,5,-2)
  const sun=w.sun
  sun.intensity=4.279
- sun.color.setHex(0xffdcab)
+ sun.color.setHex(0xffddaf)
  sun.shadow.bias=-.000153
  sun.shadow.normalBias=.0174
  const camera=sun.shadow.camera
@@ -90,6 +99,15 @@ export function city(w,s){
  avenuesTrees(w,m)
  streets(w,m)
  boats(w,m)
+ regattaShip(w,m)
+ tramAvenue(w,m)
+ w.studio=cameraStand(w,m)
+ w.paint=easel(w,m)
+ w.taxi=sealPier(w,m)
+ canalDecor(w,m)
+ lockHouse(w,m)
+ w.gulls=gullStage(w,m)
+ garage(w,m)
  yards(w,m)
  roadworks(w,m)
  infrastructure(w,m)

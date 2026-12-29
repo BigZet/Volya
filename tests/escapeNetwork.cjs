@@ -263,6 +263,8 @@ async function delivery(grey,clerk,weigher){
  assert.notEqual(clerk.x.stations[clerk.id],'phone')
  await clerk.station('post')
  await grey.use('phone',[...words,1])
+ // Subscribe before dialing even when a server frame takes over 20 ms.
+ await until(()=>grey.x.stations[grey.id]==='phone')
  assert.ok(!grey.s.delivery)
  await grey.tap('dial',words)
  await until(()=>grey.x.shop.address)

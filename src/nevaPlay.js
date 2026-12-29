@@ -1,9 +1,10 @@
 import {skateFinish,barriers,playground} from './nevaAthletics'
+import {skatingSchool} from './nevaSkateStage'
 import * as T from 'three'
 import {ao,block,box,C,cyl,flat,glow,grid,group,label,mat,mesh,mix,oval,pack,PI,pipe,plane,ring,rng,rod,TAU,tint,textured,V} from './geo'
 import {circ,cloth,disk,grain,metal,profile,tile} from './details'
 import {Panorama,coords} from './nevaMesh'
-import {WALK,ROAD,skate} from './nevaPlan'
+import {WALK,ROAD,skate,rampLift} from './nevaPlan'
 import {rail} from './nevaGround'
 import {centred,enamel,mounted,scuff} from './nevaSigns'
 import {brunoNotice} from './bruno'
@@ -38,7 +39,7 @@ function arrowMap(){
 function rampSurface(w,m,q,side,z){
  const x=-31+10.2*side
  const y=WALK,depth=5.2
- const rise=u=>1.64*u*u
+ const rise=rampLift
  for(let i=0;i<29;i++){
   let u=i/29,v=u+1/29
   const a=x+side*4*u,b=x+side*4*v,lo=y+.014+rise(u),hi=y+.014+rise(v)
@@ -72,7 +73,6 @@ function skatePark(w,m,q){
  m.arrow.userData.shadow=false
  const matting=m.wear
  p.floor(0,WALK+.006,0,28.4,25.2,matting,0xc3c2b7)
- p.floor(0,WALK+.012,0,4.354,4.116,m.arrow,0xffe304,coords())
  const periphery=0x657f74
  for(let s of [-1,1]){
   for(let z of [19.5,39.5]){
@@ -80,7 +80,7 @@ function skatePark(w,m,q){
   }
   p.floor(0,WALK+.014,s*12.41,20.474,.215,m.paint,oxblood)
   p.floor(0,WALK+.015,s*12.171,20.387,.09,m.paint,bone)
-  for(let k=0;k<14;k++){
+  if(s>0)for(let k=0;k<14;k++){
    const x=k*1.331-8.682
    p.floor(x,WALK+.013,s*8.541,.684,.081,m.paint,0xf3edce)
   }
@@ -216,6 +216,7 @@ export function publicSquare(w,m,kit){
  skateFinish(m)
  skatePark(w,m,q)
  barriers(w,m,q)
+ w.skateStage=skatingSchool(w,m)
  swings(w,m,q,kit)
  shelter(w,m,q)
  busDetails(w,m,q,kit)

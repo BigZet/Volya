@@ -2,6 +2,7 @@ import {archives} from './atlas'
 import {profilePage} from './profile'
 import {paintChoice} from './paintUI'
 import {clothes} from './wardrobe'
+import {outfitControl} from './outfits'
 import {birds,sites,hint,beadNames,beadColors,beadIcons,parts,partIds,pairIds,pairWin,current,available,zoneNames,vaneNames} from './shared'
 import {$,I,K,face,btn,square,sub,title,safe,toast,get,set,prefs,persist,showBox,hideBox,options,guide,medals,handbook,pickBird,mmss} from './ui'
 import {compass} from './overlay'
@@ -11,7 +12,7 @@ const row=(...children)=>'<div class="row">'+children.join('')+'</div>'
 const note=(n,i=0)=>'<i class="tile-note" style="--shade:'+beadColors[n]+';--order:'+i+'" title="'+beadNames[n]+'">'+I(beadIcons[n],25)+'</i>'
 const order=(seq)=>'<div class="notes">'+seq.map((n,i)=>n>=0?note(n,i):'<i class="tile-note hole">'+(i+1)+'</i>').join('')+'</div>'
 const assemblyIcons=['wrench','nut','bolt']
-const buttons=[['wave','hand','Помахать'],['heart','heart','Сердечко'],['dance','music','Танцевать'],['preen','feather','Чистить перья'],['call','audio-lines','Позвать стаю'],['flap','wind','Расправить крылья'],['share','wheat','Угостить друга'],['hug','heart-handshake','Прижаться'],['chat','messages-square','Чат стаи']]
+const buttons=[['wave','hand','Помахать'],['heart','heart','Сердечко'],['dance','music','Танцевать'],['juggle','wheat','Фокус с орехом'],['preen','feather','Чистить перья'],['call','audio-lines','Позвать стаю'],['flap','wind','Расправить крылья'],['share','wheat','Угостить друга'],['hug','heart-handshake','Прижаться'],['chat','messages-square','Чат стаи']]
 function musicLock(g){
  const {s}=g
  return title('bell-ring','Музыкальный замок','Четыре ноты')+'<p>Коснитесь колокольчиков в порядке бусин на подвеске, сверху вниз.</p>'+
@@ -143,7 +144,7 @@ export function dialogContent(g,id){
  if(id.startsWith('vane'))return wind(g,id)
  if(id==='journal')return journal(g)
  if(id==='profile')return profilePage(g)
- if(id==='emote')return title('heart','Общение','Для всей стаи')+'<div class="emotes">'+buttons.map(([key,icon,text])=>'<button data-do="social-'+key+'">'+I(icon,26)+text+'</button>').join('')+'</div><p class="caption">Для объятий и угощения подлетите поближе к другу. '+birds[g.b].pair+(g.s.zone?' В полёте смотрите на друга и нажмите K, чтобы пристроиться к нему.':'')+'</p>'
+ if(id==='emote')return title('heart','Общение','Для всей стаи')+'<div class="emotes">'+buttons.map(([key,icon,text])=>'<button data-do="social-'+key+'">'+I(icon,26)+text+'</button>').join('')+'</div><p class="caption">Для объятий и угощения подлетите поближе к другу. '+birds[g.b].pair+(g.s.zone?' В полёте смотрите на друга и нажмите K, чтобы пристроиться к нему.':'')+'</p>'+(g.tow?.panelInfo()||'')
  if(id==='invite')return title('users','Пригласить друзей','В комнате '+g.players.size+' из 6')+'<button data-do="copyCode" class="bigcode">'+g.code+I('copy',24)+'</button>'+slider(g)+action('copyLink','link-2','Скопировать ссылку',true)+
  '<p class="caption">'+(g.local?'Локальная сборка. Откройте ссылку во второй вкладке этого компьютера. Для входа с других устройств нужен общий сервер.':'Отправьте эту ссылку друзьям или сообщите им код комнаты.')+'</p>'+crew(g)
  if(id==='pause')return title('feather','Передышка',zoneNames[s.zone]+' • '+mmss((s.end||g.now())-s.start))+crew(g)+'<div class="pause-actions">'+
@@ -151,6 +152,7 @@ export function dialogContent(g,id){
  row(action('profile','backpack','Навыки · I'),action('saveNow','save','Сохранить'))+
  row(action('journal','book-open','Задания'),action('controls','keyboard','Управление'))+
  row(action('takePhoto','aperture','Камера · O'),action('cameraRoll','images','Альбом · N'))+
+ row(action('replay','film','Повтор полёта · 5'))+
  row(action('audio','settings','Настройки'),action('medals','award','Достижения'))+
  row(action('journey','route','Перелёты · U'),action('unstick','rotate-ccw','На старт главы'))+row(handbook(s.zone),action('quit','log-out','Выйти'))+'</div><p class="caption">Пока меню открыто, стая продолжает играть.</p>'
  if(id==='quit')return title('log-out','Выйти из комнаты?','Комната '+g.code)+'<p>Стая сможет продолжить полёт. Игра сохранит ваш прогресс. Продолжить можно в разделе «Путешествия».</p>'+row(action('pause','arrow-left','Назад',true),action('leave','door-open','Выйти'))
@@ -183,7 +185,7 @@ export function refresh(g){
 export function response(g,id){
  const s=g.s,which=g.dialog,k=id.startsWith('track')?+id.slice(5):+id.at(-1)
  if(which==='profile'&&id.startsWith('improve-')){g.waitStat=true;g.send({t:'train',skill:id.slice(8)});return}
- if(which==='wardrobe'&&paintChoice(g,id,refresh))return
+ if(which==='wardrobe'&&(outfitControl(g,id,refresh)||paintChoice(g,id,refresh)))return
  switch(id){
   case'log0':case'log1':g.logPage=k;refresh(g);return
   case'close':

@@ -179,6 +179,8 @@ function perch(w,b,f,g){
  mesh(g,geo,bark)
  w.hit(0,3.629,12,4.27,1.042,.746)
  w.perch([-2.06,4.15,12],[2.06,4.15,12],'Ветка над протокой')
+ // Here the crown is flattened to a walking surface, 74 cm across.
+ if(w.perches?.length)w.perches.at(-1).broadTop=true
  w.hit(-3.114,3.414,12.063,1.976,1.164,.928)
  w.hit(-4.845,3.177,12.241,1.799,1.192,1.119)
  w.hit(3.17,3.453,12.134,2.071,.941,.879)

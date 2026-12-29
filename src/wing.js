@@ -7,7 +7,7 @@ import {safe,toast,K} from './ui'
 // A per-room star topology avoids lock-on cycles. No position snapping.
 export function wing(g){
  let lines=[],trail=null,hint='',pilot=null,stale=0,tipAt=0,pause=0,linked=0
- const unavailable=()=>!g.s.zone||g.party?.busy?.()||g.mount||g.story||g.dialog&&g.dialog!=='emote'||g.pitch?.busy?.()||g.town?.busy?.()
+ const unavailable=()=>!g.s.zone||g.tow?.busy()||g.party?.busy?.()||g.mount||g.story||g.dialog&&g.dialog!=='emote'||g.pitch?.busy?.()||g.town?.busy?.()
  function reset(){
   if(g.flight)g.flight.pairZoom=false
   pilot=null;trail=null;hint='';stale=0;linked=0
@@ -31,7 +31,7 @@ export function wing(g){
   if(!f?.fly||g.players.size<2)return null
   let best=null,score=Infinity
   for(let p of g.players.values()){
-   if(p.id===g.id||!p.actor||!(p.flags&1)||lineOf(p.id))continue
+   if(p.id===g.id||g.tow?.busy(p.id)||!p.actor||!(p.flags&1)||lineOf(p.id))continue
    let n=candidateScore(f,p)
    if(n<score&&visible(f,p.goal)){score=n;best=p}
   }

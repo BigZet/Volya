@@ -1,0 +1,683 @@
+/* На стенде один игровой риг попадает во все ракурсы одного кадра. */
+#exhibit .field-top #flightLabLaunch{
+ border:1px solid #fff9d752;background:#08241fc9;color:#fff4c9;border-radius:26px;
+ padding:10px 16px;font-size:clamp(12px,1.04vw,16px);box-shadow:0 6px 23px #07201924;white-space:nowrap
+}
+#exhibit .field-top #flightLabLaunch:hover{background:#ffdf91;color:#17291f}
+#flightLabLaunch .ico{color:#ffd36b}
+#flightLabLaunch:hover .ico{color:inherit}
+@media(min-width:905px) and (max-width:1180px){
+ #exhibit:not(.flReview) .field-top .over{display:none}
+}
+@media(max-width:700px){
+ #exhibit .field-top{gap:9px}
+ #exhibit .field-top #flightLabLaunch{padding:7px 10px;gap:6px}
+ #exhibit .field-top span.over{display:none}
+ #exhibit .viewtools{gap:4px}
+}
+@media(max-width:480px){
+ #exhibit .field-top #flightLabLaunch span{display:none}
+ #exhibit .field-top #flightLabLaunch:after{content:'В движении'}
+ #exhibit .field-top button{font-size:12px}
+ #exhibit .field-top .ico{width:16px}
+}
+@media(max-width:367px){
+ #exhibit .field-top #flightLabLaunch:after{display:none}
+}
+#exhibit.flReview{
+ --flPage:#071919;--flInk:#f6faf1;--flDim:#a2bbb6;--flRule:#bce5d628;--flFlat:#11312f;--flSoft:#feffed0a;
+ --flAmber:#ffcc71;--flMint:#8debd0;--flShadow:#031821;
+ background:radial-gradient(ellipse at 68% 0,#10302d66,transparent 58%),var(--flPage);overflow:hidden
+}
+#exhibit.flReview>:not(#bird3d,#flightLabDock,#flightLabBackdrop,#flightLabOverlay){display:none!important}
+#flightLabBackdrop,#flightLabOverlay,#flightLabDock{position:absolute;inset:0;width:100%;height:100%}
+#flightLabBackdrop{z-index:0;pointer-events:none}
+#flightLabBackdrop i{
+ position:absolute;border-radius:14px;overflow:hidden;
+ background:radial-gradient(ellipse at 46% 41%,#688380 0%,#506c69 48%,#2c4845 100%);
+ box-shadow:inset 0 0 0 1px #bbe0ca33
+}
+#flightLabBackdrop i:nth-child(2n){background:radial-gradient(ellipse at 51% 42%,#688581,#4e6d69 53%,#294644 100%)}
+#exhibit.flReview #bird3d{z-index:1;pointer-events:none;cursor:default}
+#flightLabOverlay{z-index:2;pointer-events:none}
+#flightLabDock{
+ --pad:clamp(13px,1.77vw,34px);--flMd:clamp(12px,.977vw,16px);--flSm:clamp(11px,.859vw,15px);
+ z-index:3;display:flex;flex-direction:column;padding:0 var(--pad) clamp(10px,1.43vh,19px);
+ color:var(--flInk);font:650 var(--flMd)/1.34 Manrope,Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.008em
+}
+#flightLabDock :where(.flTop,.flHead,.flTitle small,.flBirds,.flIcons,.flToolbar,.flGroup,.flTelemetry,.flLower,.flReadout,.flReadout>span,.flViews,.flScale,.flPlayer,.flMainControls,.flTimecode,.flHelpCard header,.flHelpCard section p,.flTraceKeys){
+ display:flex;align-items:center
+}
+#flightLabDock :is(h2,p){margin:0}
+#flightLabDock .flButton{
+ font:770 var(--flSm)/1.28 Manrope,sans-serif;letter-spacing:0;border:1px solid transparent;
+ min-width:32px;min-height:32px;border-radius:9px;gap:7px;padding:6px 11px;color:#c3d6d1;
+ white-space:nowrap;transition:background-color .13s,color .13s,border-color .13s,transform .13s
+}
+#flightLabDock .flButton:hover{background:#d3fcf11a;color:#fff9de}
+#flightLabDock .flButton.picked{background:#bbecde1c;color:var(--flMint);border-color:#b6edda32}
+#flightLabDock .flChip{padding:0;width:34px;height:34px;flex-shrink:0}
+#flightLabDock .flTop{justify-content:space-between;gap:16px;flex:none;padding:clamp(10px,1.5vh,19px) 0}
+#flightLabDock .flHead{gap:clamp(13px,1.46vw,23px)}
+#flightLabDock .flBack{border-color:var(--flRule);font-size:var(--flMd);padding:10px 13px;border-radius:13px}
+#flightLabDock .flTitle small{font-size:clamp(10px,.811vw,13px);line-height:1.26;gap:6px;letter-spacing:.094em;text-transform:uppercase;color:var(--flAmber);font-weight:770}
+#flightLabDock .flTitle h2{font:640 clamp(16px,1.44vw,28px)/1.26 Unbounded,Manrope,sans-serif;letter-spacing:-.035em;margin-top:3px;white-space:nowrap}
+#flightLabDock .flBirds{gap:clamp(4px,.54vw,10px);position:absolute;left:50%;transform:translateX(-50%)}
+#flightLabDock .flSpecimen{
+ position:relative;border:1px solid var(--flRule);padding:3px;width:clamp(37px,3.54vw,60px);min-height:0;
+ min-width:0;aspect-ratio:1;border-radius:50%;background:#102e2bc2
+}
+#flightLabDock .flSpecimen .face{width:100%;height:100%;border-radius:50%;display:block}
+#flightLabDock .flSpecimen:hover{border-color:#cdffec91;transform:translateY(-2px)}
+#flightLabDock .flSpecimen.picked{border-color:var(--flAmber);background:var(--flAmber);padding:2px;box-shadow:0 0 0 3px #ffd17418}
+#flightLabDock .flIcons{gap:6px;justify-content:flex-end}
+#flightLabDock .flIcons .flButton{border-color:var(--flRule);background:var(--flSoft);border-radius:50%;width:36px;height:36px}
+#flightLabDock .flIcons .flButton:hover{color:var(--flAmber);border-color:#f5d3996b}
+#flightLabDock .flToolbar{
+ position:relative;flex:none;gap:14px;justify-content:space-between;
+ border-top:1px solid var(--flRule);padding:8px 0 9px
+}
+#flightLabDock .flGroup{gap:3px}
+#flightLabDock .flFocus .flButton.picked{background:#34544c;border-color:#a8e0c845;color:#f5fcf1}
+#flightLabDock .flTelemetry{
+ gap:clamp(11px,1.34vw,23px);font-size:var(--flSm);justify-content:center;flex:1;
+ color:var(--flDim);white-space:nowrap
+}
+#flightLabDock .flTelemetry b{color:#edf6f1;font-weight:790;margin-left:4px}
+#flightLabDock .flTraceKeys{
+ pointer-events:none;position:absolute;z-index:6;gap:13px;transform:translate(-100%,-100%);
+ font-size:var(--flSm);padding:7px 12px;border-radius:9px;background:#082326de;backdrop-filter:blur(11px)
+}
+#flightLabDock .flTraceKeys span{display:flex;align-items:center;gap:6px}
+#flightLabDock .flTraceKeys span:before{content:'';display:block;width:7px;height:7px;border-radius:50%;background:#74e9ef}
+#flightLabDock .flTraceKeys span:nth-child(2):before{background:#ffce78}
+#flightLabDock .flTraceKeys span:nth-child(3):before{background:#ff998c}
+#flightLabDock .flGrid{
+ display:grid;flex:1;position:relative;min-height:60px;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));
+ gap:clamp(5px,.51vw,10px);touch-action:none
+}
+#flightLabDock .flGrid[data-layout=one]{grid-template-columns:1fr;grid-template-rows:1fr}
+#flightLabDock .flGrid[data-layout=pair]{grid-template-rows:1fr}
+#flightLabDock .flWindow{
+ position:relative;cursor:grab;min-width:0;min-height:0;border-radius:14px;
+ box-shadow:inset 0 0 0 1px #f4fce729,inset 0 -18px 37px #13221a16;transition:box-shadow .16s
+}
+#flightLabDock .flGrid[data-layout=quad] .flWindow{cursor:zoom-in}
+#flightLabDock .flWindow:hover{box-shadow:inset 0 0 0 1px #e9ffe784}
+#flightLabDock .flGrid:not([data-layout=quad]) .flWindow:active{cursor:grabbing}
+#flightLabDock .flWindow header{
+ display:inline-flex;align-items:center;gap:7px;position:absolute;top:12px;left:13px;pointer-events:none;
+ font:780 var(--flSm)/1.16 Manrope,sans-serif;letter-spacing:.012em;
+ color:#f3f7f0;text-shadow:0 1px 5px #071613cc
+}
+#flightLabDock .flWindow header span{
+ display:grid;place-items:center;min-height:23px;min-width:26px;padding:3px 4px;
+ color:#d5ebdf;border:1px solid #d5f8ee38;background:#081d20a6;border-radius:7px;font-size:.89em
+}
+#flightLabDock .flWindow aside{position:absolute;top:11px;right:11px}
+#flightLabDock .flWindow .flChip{background:#061a1c57;border:1px solid #e8fffe26;color:#f8feef;min-height:0;min-width:0;width:29px;height:29px;border-radius:9px}
+#flightLabDock .flWindow .flChip:hover{background:#091d20df}
+#flightLabDock .flWindow .flChip .ico{width:16px;height:16px}
+#flightLabDock.flPair .flWindow:first-child{box-shadow:inset 0 0 0 2px var(--flAmber)}
+#flightLabDock.flPair .flWindow:first-child header span{background:var(--flAmber);color:var(--flPage);text-shadow:none}
+#flightLabDock .flLower{justify-content:space-between;padding:5px 0;gap:8px;flex:none;min-height:38px}
+#flightLabDock .flReadout{gap:5px;color:var(--flAmber);font-size:var(--flSm);white-space:nowrap}
+#flightLabDock .flReadout>span{gap:6px;margin-right:6px}
+#flightLabDock .flReadout>.flGap{color:var(--flDim)}
+#flightLabDock kbd{font:bold var(--flSm)/1.27 Manrope,sans-serif;color:var(--flInk);border:1px solid #cfeade43;background:#abcabb1a;
+ border-radius:6px;min-height:21px;min-width:20px;box-shadow:none;padding:2px 6px;white-space:nowrap;display:inline-grid;place-items:center}
+#flightLabDock .flViews{position:absolute;left:50%;transform:translateX(-50%);gap:2px}
+#flightLabDock :is(.flScale,.flViews) .flButton{color:var(--flDim);min-height:28px;padding:5px 9px}
+#flightLabDock :is(.flScale,.flViews) .flButton.picked{color:var(--flMint)}
+#flightLabDock :is(.flScale,.flViews) .flChip{width:29px;height:29px;padding:4px}
+#flightLabDock .flScale{margin-left:auto}
+#flightLabDock .flScale [data-do="fl:reset"]{min-width:52px;color:var(--flInk)}
+#flightLabDock .flTransport{flex:none;padding-top:7px;border-top:1px solid var(--flRule)}
+#flightLabDock .flChapters{display:flex;align-items:stretch;gap:4px}
+#flightLabDock .flChapters .flButton{flex:1 1 auto;padding:5px clamp(4px,.73vw,15px);gap:6px;min-height:28px;background:#defff508;color:#bfd6cf}
+#flightLabDock .flChapters .flButton.picked{border-color:#ffcf744a;background:#ffca791f;color:var(--flAmber)}
+#flightLabDock .flChapters .flButton:hover{background:#ceefdf1e;color:#fff6d8}
+#flightLabDock .flChapters i{font-style:normal;color:inherit;font-weight:740;font-size:.82em;opacity:.63}
+#flightLabDock .flRail{
+ --pos:0%;height:clamp(31px,4.85vh,57px);position:relative;
+ margin:0 6px 6px;overflow:visible
+}
+#flightLabDock .flRail canvas{display:block;position:absolute;width:100%;height:100%;inset:0}
+#flightLabDock .flLine{
+ position:absolute;bottom:4px;left:0;right:0;height:3px;
+ background:linear-gradient(to right,var(--flAmber) var(--pos),#71948b75 var(--pos));border-radius:5px
+}
+#flightLabDock .flPinLine{position:absolute;height:84%;width:2px;background:#80ecd7;bottom:3px;transform:translateX(-50%)}
+#flightLabDock .flPinLine:before{position:absolute;display:block;content:'';top:-2px;left:-3px;width:8px;height:8px;border-radius:2px;background:#83e5cd}
+#flightLabDock .flRail:after{content:'';position:absolute;bottom:7px;left:var(--pos);height:calc(100% - 13px);width:1px;background:#ffc866b0;pointer-events:none}
+#flightLabDock .flTime{
+ position:absolute;inset:0 -6px;width:calc(100% + 12px);height:100%;margin:0;padding:0;cursor:ew-resize;appearance:none;
+ border:0;background:transparent;outline:0;accent-color:var(--flAmber);z-index:2
+}
+#flightLabDock .flTime::-webkit-slider-runnable-track{height:100%;background:transparent}
+#flightLabDock .flTime::-webkit-slider-thumb{appearance:none;position:relative;top:calc(100% - 12px);width:13px;height:13px;border-radius:50%;background:#ffc65e;border:2px solid #ffedc5;box-shadow:0 0 0 3px #50391a6b}
+#flightLabDock .flTime::-moz-range-track{height:0;background:transparent}
+#flightLabDock .flTime::-moz-range-thumb{width:11px;height:11px;border-radius:50%;background:#ffc65e;border:2px solid #ffedc5}
+#flightLabDock .flPlayer{position:relative;justify-content:space-between;gap:10px;padding-top:1px}
+#flightLabDock .flMainControls{gap:5px}
+#flightLabDock .flMainControls .flChip{background:var(--flSoft);border-color:var(--flRule);border-radius:50%}
+#flightLabDock .flMainControls .flPlay{color:#092326;width:41px;height:41px;background:var(--flAmber)}
+#flightLabDock .flMainControls .flPlay:hover{background:#ffe5a0}
+#flightLabDock .flMainControls .flPlay svg{fill:currentColor}
+#flightLabDock .flTimecode{gap:13px;margin-left:9px;white-space:nowrap}
+#flightLabDock .flTimecode strong{font:640 var(--flMd)/1.22 Unbounded,sans-serif;min-width:72px}
+#flightLabDock .flTimecode span{font-size:var(--flSm);color:var(--flDim)}
+#flightLabDock .flPlayer .flSpeed{position:absolute;left:50%;transform:translateX(-50%);background:var(--flSoft);border:1px solid var(--flRule);border-radius:14px;padding:3px}
+#flightLabDock .flSpeed .flButton{font-size:14px;min-width:43px;min-height:31px}
+#flightLabDock .flSpeed .flButton.picked{background:#b3f1db;color:#0c2826}
+#flightLabDock .flCycle{margin-left:auto}
+#flightLabDock .flCycle .flButton.picked{background:none;color:var(--flAmber);border-color:#f3c1715b}
+#flightLabDock :is(.flLoader,.flHelp){position:absolute;inset:0;background:#051b1bb5;display:grid;place-items:center;z-index:14;backdrop-filter:blur(7px)}
+#flightLabDock .flLoader{pointer-events:none;z-index:12}
+#flightLabDock .flLoader>div,#flightLabDock .flMessage{display:flex;align-items:center;gap:14px;box-shadow:0 12px 36px #00141055;background:#0d2b2af0;border:1px solid var(--flRule);padding:14px 20px;border-radius:17px}
+#flightLabDock .flLoader svg{animation:rotate 1s linear infinite;color:var(--flAmber)}
+#flightLabDock .flLoader span{color:var(--flMint)}
+#flightLabDock .flHelpCard{width:min(92vw,614px);font-size:14px;line-height:1.51;background:#0e2b2bee;border:1px solid #d3fff538;padding:22px 26px;border-radius:22px;max-height:90dvh;overflow:auto;box-shadow:0 18px 62px #00141091;touch-action:pan-y}
+#flightLabDock .flHelpCard header{justify-content:space-between;margin-bottom:12px}
+#flightLabDock .flHelpCard section{margin:14px auto;padding:9px 0;border-block:1px solid var(--flRule)}
+#flightLabDock .flHelpCard section p{gap:13px;margin:6px 0}
+#flightLabDock .flHelpCard kbd{min-width:76px;color:var(--flAmber)}
+#flightLabDock .flHelpCard p+p{margin-top:7px}
+#flightLabDock .flMessage{position:absolute;left:50%;top:14%;transform:translateX(-50%);z-index:9;color:var(--flMint);pointer-events:none}
+#flightLabDock .flRestore{display:none}
+#flightLabDock.flBare{padding:4px}
+#flightLabDock.flBare>:is(.flTop,.flToolbar,.flLower,.flTransport),#flightLabDock.flBare .flWindow>*{display:none}
+#flightLabDock.flBare .flRestore{display:flex;position:absolute;right:14px;top:14px;border:1px solid var(--flRule);background:#0b211e81;width:37px;height:37px;border-radius:50%;opacity:.14}
+#flightLabDock.flBare .flRestore:hover{opacity:1}
+
+@media(max-width:1190px){
+ #flightLabDock .flChapters i{display:none}
+ #flightLabDock .flTelemetry span:last-child:not(:nth-child(2)){display:none}
+ #flightLabDock .flButton{padding-inline:8px}
+ #flightLabDock .flIcons{gap:4px}
+ #flightLabDock .flCycle .flButton{padding-inline:7px;gap:5px}
+}
+@media(max-width:990px){
+ #flightLabDock .flTop{justify-content:space-between}
+ #flightLabDock .flBirds{position:static;transform:none}
+ #flightLabDock .flBack span,#flightLabDock .flTelemetry,#flightLabDock .flTimecode span{display:none}
+ #flightLabDock .flHead{gap:9px}
+ #flightLabDock .flTitle h2{font-size:15px}
+ #flightLabDock .flToolbar{gap:5px}
+ #flightLabDock .flChapters{overflow-x:auto;scrollbar-width:none;touch-action:pan-x}
+ #flightLabDock .flChapters .flButton{min-width:max-content;padding-inline:8px}
+ #flightLabDock .flViews .flButton{padding-inline:6px}
+ #flightLabDock .flPlayer .flSpeed{position:static;transform:none;margin-left:auto}
+ #flightLabDock .flSpeed .flButton{min-width:34px}
+ #flightLabDock .flCycle .flButton{padding-inline:6px}
+ #flightLabDock .flCycle .flButton:not(.picked) svg{display:none}
+}
+@media(max-width:750px){
+ #flightLabDock{--pad:9px}
+ #flightLabDock .flTop{gap:6px;flex-wrap:wrap;padding:6px 0}
+ #flightLabDock .flIcons .flButton{width:31px;height:31px;min-width:0;min-height:0}
+ #flightLabDock .flSpecimen{width:32px;padding:2px}
+ #flightLabDock .flHead .flBack{width:34px;min-height:32px;padding:4px}
+ #flightLabDock .flTitle small{font-size:9px}
+ #flightLabDock .flToolbar{padding:5px 0}
+ #flightLabDock .flToolbar :is(.flFocus,.flSwitches) .flButton:not(.picked) span{display:none}
+ #flightLabDock .flToolbar .flButton{min-height:29px;min-width:28px;padding:5px 7px}
+ #flightLabDock .flViews{position:static;transform:none}
+ #flightLabDock .flViews .flButton:not(.picked):not(.flChip){display:none}
+ #flightLabDock .flCycle .flButton:not(.picked) span,#flightLabDock .flCycle .flButton.picked svg{display:none}
+ #flightLabDock .flCycle .flButton:not(.picked) svg{display:block}
+ #flightLabDock .flMainControls{gap:3px}
+ #flightLabDock .flMainControls .flChip{min-height:27px;min-width:27px;width:28px;height:28px}
+ #flightLabDock .flMainControls .flPlay{width:34px;height:34px}
+ #flightLabDock .flTimecode{margin-left:3px}
+ #flightLabDock .flTimecode strong{min-width:57px;font-size:11px}
+ #flightLabDock .flReadout{gap:3px}
+ #flightLabDock .flScale{margin-left:0}
+ #flightLabDock .flLower{gap:2px}
+}
+@media(max-width:590px){
+ #flightLabDock .flTop{display:grid;grid-template-columns:minmax(0,1fr) auto}
+ #flightLabDock .flTitle{min-width:0}
+ #flightLabDock .flTitle h2{overflow:hidden;text-overflow:ellipsis}
+ #flightLabDock .flTitle small{white-space:nowrap;letter-spacing:.045em}
+ #flightLabDock .flBack{flex:none}
+ #flightLabDock .flBirds{grid-row:2;grid-column:1/-1;justify-content:center;gap:10px}
+ #flightLabDock .flSpecimen{width:34px}
+ #flightLabDock .flIcons{gap:3px}
+ #flightLabDock .flTitle h2{font-size:13px}
+ #flightLabDock .flSwitches .flButton span{display:none}
+ #flightLabDock .flGrid[data-layout=pair]{grid-template-columns:1fr;grid-template-rows:1fr 1fr}
+ #flightLabDock .flGrid .flWindow header{top:8px;left:8px;font-size:10px;gap:4px}
+ #flightLabDock .flGrid .flWindow header span{min-height:18px;min-width:20px}
+ #flightLabDock .flGrid .flWindow aside{top:6px;right:6px}
+ #flightLabDock .flGrid .flWindow .flChip{width:23px;height:23px}
+ #flightLabDock .flPlayer{gap:4px}
+ #flightLabDock .flPlayer{display:grid;grid-template-columns:1fr auto}
+ #flightLabDock .flPlayer .flCycle{grid-column:1/-1;justify-self:center;gap:7px;margin:0}
+ #flightLabDock .flPlayer .flCycle .flButton span{display:inline}
+ #flightLabDock .flPlayer .flCycle .flButton.picked svg{display:block}
+ #flightLabDock .flLower{min-height:35px}
+ #flightLabDock .flScale{margin-left:3px}
+ #flightLabDock .flViews .flButton:not(.flChip){display:none}
+ #flightLabDock .flReadout .flGap{margin:0}
+ #flightLabDock.flPair .flReadout span:first-child{display:none}
+ #flightLabDock .flTimecode{display:grid;gap:2px}
+ #flightLabDock .flTimecode span{display:block;font-size:9px}
+ #flightLabDock .flViews{margin-left:auto}
+ #flightLabDock .flChapters{scroll-snap-type:x proximity}
+ #flightLabDock .flChapters .flButton{scroll-snap-align:center}
+ #flightLabDock .flRail{height:34px}
+ #flightLabDock .flHelpCard{padding:17px;font-size:13px}
+}
+@media(max-width:520px) and (min-height:692px){
+ #flightLabDock .flGrid[data-layout=quad]{grid-template-columns:1fr;grid-template-rows:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:361px){
+ #flightLabDock .flReadout kbd,#flightLabDock .flCycle .flButton svg{display:none!important}
+ #flightLabDock .flPlayer .flSpeed .flButton{min-width:28px;padding-inline:5px}
+ #flightLabDock .flSpecimen{width:30px}
+ #flightLabDock .flTitle small{display:none}
+ #flightLabDock .flTitle h2{font-size:11px}
+ #flightLabDock .flIcons .flButton{width:26px;height:26px}
+}
+@media(max-height:620px){
+ #flightLabDock{padding-bottom:5px}
+ #flightLabDock .flTop{padding:5px 0}
+ #flightLabDock .flSpecimen{width:34px}
+ #flightLabDock .flHead .flBack{padding-block:5px}
+ #flightLabDock .flTitle h2{font-size:15px}
+ #flightLabDock .flTitle small{font-size:9px}
+ #flightLabDock .flToolbar{padding:3px 0}
+ #flightLabDock .flButton{min-height:27px;padding-block:4px}
+ #flightLabDock .flLower{padding-block:1px;min-height:30px}
+ #flightLabDock .flTransport{padding-top:4px}
+ #flightLabDock .flRail{height:26px;margin-bottom:4px}
+ #flightLabDock .flMainControls .flPlay{height:34px;width:34px}
+ #flightLabDock .flSpeed .flButton{min-height:26px}
+}
+@media(max-height:450px){
+ #flightLabDock .flLower{display:none}
+ #flightLabDock .flWindow header{font-size:10px;top:7px;left:8px}
+ #flightLabDock .flWindow aside{top:6px;right:7px}
+ #flightLabDock .flWindow .flChip{height:22px;width:22px}
+ #flightLabDock .flRail{height:20px}
+ #flightLabDock .flTransport{padding-top:2px;border-top:none}
+}
+
+/* Modes, measured forces and the last fifteen seconds of free flight. */
+#flightLabDock [hidden],#flightLabDock.flBare .flForces{display:none!important}
+#flightLabDock .flIcons .flWindButton{width:auto;border-radius:20px;min-width:36px;padding:5px 13px}
+#flightLabDock .flIcons .flButton.picked{color:var(--flMint);border-color:#b6edda58;background:#bbecde1c}
+#flightLabDock .flPrograms{gap:1px;border-radius:11px;padding:3px;background:#d3fcf109;border:1px solid var(--flRule)}
+#flightLabDock .flPrograms .flButton{padding-block:5px;min-height:27px;border-radius:7px}
+#flightLabDock .flPrograms .picked{color:var(--flAmber);background:#ffd08219;border-color:#ffd08238}
+#flightLabDock .flViews{position:static;transform:none}
+#flightLabDock .flTelemetry{gap:13px;font-weight:650;justify-content:end;margin-right:10px}
+#flightLabDock .flReadout{flex:1}
+#flightLabDock .flReadout kbd{padding-inline:6px}
+#flightLabDock .flForces{
+ flex:none;display:flex;align-items:center;gap:14px;padding:0 3px 7px;
+ font-size:var(--flSm);line-height:1.28;color:var(--flDim)
+}
+#flightLabDock .flForces .flLock{padding:3px 9px;min-height:25px;flex:none}
+#flightLabDock .flGauge{
+ flex:1;display:grid;grid-template-columns:repeat(6,1fr);white-space:nowrap;align-items:center;
+ font-variant-numeric:tabular-nums;gap:6px
+}
+#flightLabDock .flGauge span{display:flex;gap:7px;align-items:center;justify-content:flex-start}
+#flightLabDock .flGauge span:before{content:'';width:7px;height:7px;background:#cca4ff;border-radius:50%;flex:none}
+#flightLabDock .flGauge i{font-style:normal}
+#flightLabDock .flGauge b{font-weight:770;color:var(--flInk)}
+#flightLabDock .flGauge span:nth-child(4):before{background:#74e9ef}
+#flightLabDock .flGauge span:nth-child(5):before{background:#bcf9bd}
+#flightLabDock .flGauge span:last-child:before{
+ background:var(--flAmber);box-shadow:0 0 0 calc(4px * var(--pulse)) #ffd1744d;opacity:calc(.54 + .46 * var(--pulse))
+}
+#flightLabDock .flWindInfo{font-size:13px;min-height:21px;color:var(--flAmber);margin-bottom:13px}
+#flightLabDock .flWindNote{color:var(--flDim);margin:10px 0 15px}
+#flightLabDock .flConditions{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:17px 0}
+#flightLabDock .flConditions .flButton{flex-direction:column;min-height:70px;font-size:13px;padding:9px 5px}
+#flightLabDock .flConditions svg{width:24px;height:24px}
+#flightLabDock :is(.flConditions,.flStrength,.flPilot) .flButton:not(.picked){background:var(--flSoft);border-color:var(--flRule)}
+#flightLabDock :is(.flConditions,.flStrength) .flButton:hover{border-color:#ffeab35b;background:#ffca7917;color:var(--flAmber)}
+#flightLabDock .flStrength{gap:5px;justify-content:space-between}
+#flightLabDock .flStrength .flButton{padding:6px;flex:1;font-size:13px}
+#flightLabDock .flHelpCard h2{color:var(--flInk);font-size:19px}
+#flightLabDock .flHelpCard .flApply,#flightLabDock .flRecord .flFinish{
+ background:#ffce78;color:#10241f;border-radius:12px
+}
+#flightLabDock .flHelpCard .flApply{padding:12px 21px;font-size:14px;min-width:150px;margin-left:auto}
+#flightLabDock .flHelpCard .flApply:hover,#flightLabDock .flRecord .flFinish:hover{background:#ffe5a0}
+#flightLabDock .flPlayer .flRecord{gap:8px;justify-content:flex-end}
+#flightLabDock .flPilot{
+ display:flex;align-items:stretch;justify-content:center;gap:5px;
+ padding-bottom:7px;touch-action:none;user-select:none;-webkit-touch-callout:none
+}
+#flightLabDock .flPilot .flButton{touch-action:none;font-size:13px;min-width:clamp(35px,4.35vw,64px);padding:4px 7px}
+#flightLabDock .flPilot [data-drive=Space]{padding:4px 36px}
+#flightLabDock .flPilot :is([data-drive=ArrowLeft],[data-drive=ShiftLeft]){margin-left:15px}
+#flightLabDock .flPilot .picked{background:var(--flMint);color:#163630}
+#flightLabDock.flLive .flTimecode span{color:var(--flAmber)}
+#flightLabDock.flLive .flTimecode strong{min-width:80px}
+@media(min-width:1510px){
+ #flightLabDock .flForces{padding-bottom:10px}
+ #flightLabDock .flPilot .flButton{min-height:39px;font-size:15px}
+}
+@media(max-width:1260px){
+ #flightLabDock .flToolbar .flButton{gap:5px;padding-inline:8px}
+ #flightLabDock .flTelemetry{gap:8px;margin-right:4px}
+ #flightLabDock .flGauge span{gap:5px}
+}
+@media(max-width:1110px){
+ #flightLabDock .flToolbar .flFocus .flButton:not(.picked) span{display:none}
+ #flightLabDock .flGauge span:nth-child(-n+3) i{display:none}
+ #flightLabDock .flIcons .flWindButton{width:36px;padding:0}
+ #flightLabDock .flWindButton span{display:none}
+ #flightLabDock .flTelemetry span:last-child{display:none}
+}
+@media(max-width:990px){
+ #flightLabDock .flSwitches .flButton:not(.picked) span{display:none}
+ #flightLabDock .flGauge span{justify-content:center}
+ #flightLabDock .flGauge span:nth-child(4) i{display:none}
+ #flightLabDock .flGauge{grid-template-columns:repeat(6,minmax(max-content,1fr))}
+ #flightLabDock .flPrograms .flButton{padding-inline:6px}
+ #flightLabDock .flPilot .flButton{min-height:36px;min-width:37px}
+ #flightLabDock .flReadout kbd:nth-child(n+5){display:none}
+}
+@media(max-width:900px){
+ #flightLabDock .flSwitches .flButton span{display:none}
+ #flightLabDock .flIcons .flButton{height:31px;width:31px;min-width:28px}
+ #flightLabDock .flIcons .flWindButton{width:31px}
+ #flightLabDock .flPrograms .flButton svg{display:none}
+}
+@media(max-width:750px){
+ #flightLabDock .flToolbar .flSwitches .flButton span{display:none}
+ #flightLabDock .flForces{gap:6px;padding:0 0 5px}
+ #flightLabDock .flForces .flLock span{display:none}
+ #flightLabDock .flGauge span i{display:none}
+ #flightLabDock .flGauge span{font-size:10px}
+ #flightLabDock .flPilot .flButton{min-width:31px;font-size:11px}
+ #flightLabDock .flPilot [data-drive=Space]{padding-inline:17px}
+ #flightLabDock .flPilot :is([data-drive=ArrowLeft],[data-drive=ShiftLeft]){margin-left:3px}
+ #flightLabDock .flRecord .flButton:first-child span{display:none}
+ #flightLabDock .flPlayer .flRecord{gap:3px}
+ #flightLabDock .flRecord .flButton{padding-inline:6px}
+}
+@media(max-width:670px){
+ #flightLabDock .flToolbar{display:grid;grid-template-columns:auto auto;gap:4px}
+ #flightLabDock .flPrograms{grid-row:1;grid-column:1/-1;justify-self:center;padding:1px;width:min(410px,100%)}
+ #flightLabDock .flPrograms .flButton{flex:1;min-height:26px;padding-block:4px}
+ #flightLabDock .flPrograms .flButton svg{display:block;width:13px;height:13px}
+ #flightLabDock .flSwitches{justify-self:end}
+ #flightLabDock .flForces .flLock{min-height:25px;padding:3px}
+ #flightLabDock .flGauge{grid-template-columns:repeat(3,1fr);gap:3px 5px}
+ #flightLabDock .flGauge span{justify-content:start;padding-left:4px}
+ #flightLabDock .flGauge span:before{width:5px;height:5px}
+ #flightLabDock .flGauge span:nth-child(n+5) i{display:inline}
+}
+@media(max-width:590px){
+ #flightLabDock .flIcons .flButton{width:28px;height:28px;min-width:24px}
+ #flightLabDock .flIcons .flButton svg{width:15px;height:15px}
+ #flightLabDock .flPilot{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+ #flightLabDock .flPilot .flButton{margin:0;min-height:31px;padding:3px 1px}
+ #flightLabDock .flPilot [data-drive=Space]{grid-row:1;grid-column:5/7;padding:0}
+ #flightLabDock .flPilot [data-drive=ArrowLeft]{grid-column:3}
+ #flightLabDock .flPlayer .flRecord{grid-column:1/-1;justify-content:center;margin-top:3px}
+ #flightLabDock .flPlayer .flRecord .flButton:first-child span{display:inline}
+ #flightLabDock .flRecord .flButton{min-height:29px;padding-block:4px}
+ #flightLabDock .flReadout kbd:nth-child(n+4){display:none}
+ #flightLabDock .flConditions{grid-template-columns:repeat(2,1fr);gap:4px}
+ #flightLabDock .flConditions .flButton{flex-direction:row;min-height:45px;padding:4px;font-size:12px}
+ #flightLabDock .flConditions svg{width:18px;height:18px}
+ #flightLabDock .flWindNote{font-size:12px}
+ #flightLabDock .flHelpCard .flApply{font-size:13px;padding:8px 13px;border-radius:9px}
+}
+@media(max-width:370px){
+ #flightLabDock .flIcons{gap:2px}
+ #flightLabDock .flIcons .flButton{width:25px;height:25px}
+ #flightLabDock .flPrograms .flButton svg,#flightLabDock .flTitle small{display:none}
+ #flightLabDock .flToolbar :is(.flSwitches,.flFocus) .flButton{padding-inline:5px}
+ #flightLabDock .flGauge span i{display:none!important}
+}
+@media(max-height:700px){
+ #flightLabDock .flPrograms{padding:1px}
+ #flightLabDock .flForces{padding-bottom:4px}
+ #flightLabDock .flPilot .flButton{min-height:29px}
+ #flightLabDock .flPilot{padding-bottom:3px}
+}
+@media(max-height:520px){
+ #flightLabDock .flForces{display:none}
+ #flightLabDock .flToolbar{display:flex}
+ #flightLabDock .flPrograms .flButton svg,#flightLabDock .flToolbar .flFocus .flButton span{display:none}
+ #flightLabDock .flPrograms{width:auto}
+ #flightLabDock .flPrograms .flButton{padding-inline:4px}
+ #flightLabDock .flPilot .flButton{min-height:25px}
+}
+
+#flightLabDock .flGauge span:nth-child(-n+3) i{display:none}
+#flightLabDock .flGauge span{min-width:0}
+#flightLabDock .flGauge span b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#flightLabDock .flTitle small{max-width:100%;overflow:hidden}
+@media(max-width:520px) and (min-height:692px){
+ #flightLabDock .flGrid[data-layout=quad]{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:900px){
+ #flightLabDock .flGauge{grid-template-columns:repeat(6,1fr)}
+ #flightLabDock .flGauge span:nth-child(5) i{display:none}
+}
+@media(max-width:670px){
+ #flightLabDock .flGauge{grid-template-columns:repeat(3,1fr)}
+ #flightLabDock .flGauge span:nth-child(n+5) i{display:inline}
+}
+@media(max-width:370px){
+ #flightLabDock .flGauge span{font-size:9px;gap:3px;padding-left:1px}
+}
+
+/* Empty practice volumes share the renderer and capture buffer with
+   motion review. Keep the centre of the field completely clear. */
+#flightLabDock .lrButton{
+ border:1px solid transparent;color:#e5efea;border-radius:10px;font:730 var(--flSm)/1.29 Manrope,sans-serif;
+ display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:34px;min-height:34px;
+ padding:6px 10px;white-space:nowrap;transition:background .16s,border-color .16s,color .16s;pointer-events:auto
+}
+#flightLabDock .lrButton:hover{background:#f2fffc19;color:#fff4d6;border-color:#e4ffeb35}
+#flightLabDock .lrButton.picked{color:#fbd489;background:#f8cc891e;border-color:#ffd17461}
+#flightLabDock .flIcons .lrOpen{
+ border-color:#c4f4e535;color:var(--flMint);background:#a8f4dc12;border-radius:22px;min-height:36px
+}
+#flightLabDock.flInside{padding:0}
+#flightLabDock.flInside>:is(.flTop,.flToolbar,.flForces,.flTraceKeys,.flGrid,.flLower,.flTransport){display:none}
+#flightLabDock .lrSurface{
+ position:absolute;inset:0;pointer-events:none;touch-action:none;user-select:none;--lgPad:clamp(10px,1.58vw,33px);
+ --lgGlass:linear-gradient(107deg,#092525ee,#0c2026e0);font-weight:730
+}
+#flightLabDock .lrField{position:absolute;inset:0;cursor:grab;outline:none!important;pointer-events:auto}
+#flightLabDock .lrField:active{cursor:grabbing}
+#flightLabDock .lrGlass,#flightLabDock .lrBack,#flightLabDock .lrTarget{
+ background:var(--lgGlass);border-radius:15px;padding:5px;border:1px solid #e6fff339;
+ box-shadow:0 6px 22px #091c212b,inset 0 1px 0 #eaffe60e
+}
+#flightLabDock .lrTop,#flightLabDock .lrBottom{
+ display:flex;align-items:center;justify-content:space-between;gap:8px;left:var(--lgPad);right:var(--lgPad)
+}
+#flightLabDock .lrTop{position:absolute;top:var(--lgPad)}
+#flightLabDock .lrTop .lrBack{min-height:44px;padding-inline:15px}
+#flightLabDock .lrTop .lrBack:hover{background:#15453e}
+#flightLabDock .lrTop :is(.lrFaces,.lrRooms),#flightLabDock .lrBottom .lrGlass{
+ display:flex;align-items:center;gap:3px
+}
+#flightLabDock .lrTop .lrRooms{position:absolute;left:50%;transform:translateX(-50%)}
+#flightLabDock .lrRooms .lrButton{font-size:var(--flMd);padding-inline:15px}
+#flightLabDock .lrTop .lrFaces{border-radius:32px;gap:4px;padding:4px}
+#flightLabDock .lrTop .lrBird{
+ display:block;width:37px;height:37px;aspect-ratio:1;border-radius:50%;padding:2px;box-shadow:none;background:#36655f66
+}
+#flightLabDock .lrFaces .lrBird.picked{border-color:var(--flAmber);background:var(--flAmber)}
+#flightLabDock .lrBird .face{display:block;width:100%;height:100%;border-radius:100%}
+#flightLabDock .lrTop .lrSmall{width:32px;padding:5px;border-radius:50%}
+#flightLabDock .lrCaption{
+ position:absolute;top:calc(var(--lgPad) + 56px);left:var(--lgPad);display:flex;align-items:center;
+ gap:12px;padding:8px 13px;border-radius:13px;font-size:var(--flSm)
+}
+#flightLabDock .lrCaption span{color:#bcddd4}
+#flightLabDock .lrCaption strong{font-weight:800}
+#flightLabDock .lrInfo{
+ position:absolute;left:var(--lgPad);top:calc(var(--lgPad) + 100px);
+ min-width:279px;padding:12px 16px;font-size:var(--flSm);line-height:1.55
+}
+#flightLabDock .lrWings{display:grid;grid-template-columns:1.28fr 1fr 1fr;gap:9px}
+#flightLabDock .lrColumn{display:grid;gap:4px;grid-template-rows:repeat(4,1fr)}
+#flightLabDock .lrColumn>div{color:var(--flAmber)}
+#flightLabDock .lrWing{text-align:center}
+#flightLabDock .lrMeasure{position:relative;display:block;background:#d7fcf40b;overflow:hidden;border-radius:5px;min-height:18px}
+#flightLabDock .lrMeasure b{position:relative;z-index:2;font-weight:780}
+#flightLabDock .lrMeasure i{position:absolute;top:0;left:50%;bottom:0;width:50%;transform-origin:0 50%;background:#ffe89741}
+#flightLabDock .lrload i{left:0;width:100%;background:#9df2c542}
+#flightLabDock .lrlag i{background:#9edbff44}
+#flightLabDock .lrForce,#flightLabDock .lrWind{color:#c3e1d7;font-weight:650;font-size:11px}
+#flightLabDock .lrForce{border-top:1px solid #ebfff724;margin-top:8px;padding-top:8px}
+#flightLabDock .lrAim{
+ position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:5px;height:5px;border-radius:50%;
+ border:1px solid #203e3ca6;background:#ecffface;box-shadow:0 0 3px #001c24a3
+}
+#flightLabDock .lrTarget{
+ position:absolute;left:50%;top:max(20%,80px);transform:translate(-50%,-50%);padding:8px 13px;
+ display:flex;align-items:center;gap:8px;color:#edfff8
+}
+@media(max-width:890px){
+ #flightLabDock .lrTarget{left:auto;right:var(--lgPad);transform:none;padding:6px 9px;font-size:var(--flSm);top:64px}
+}
+@media(max-width:700px){
+ #flightLabDock .lrTarget{top:calc(var(--lgPad) + 52px)}
+ #flightLabDock .lrInfo:not([hidden])~.lrTarget{top:calc(var(--lgPad) + 211px)}
+}
+@media(max-width:555px){
+ #flightLabDock .lrTarget{top:calc(var(--lgPad) + 94px)}
+ #flightLabDock .lrInfo:not([hidden])~.lrTarget{top:calc(var(--lgPad) + 252px)}
+}
+#flightLabDock .lrSteps{
+ position:absolute;bottom:calc(var(--lgPad) + 62px);left:50%;transform:translateX(-50%);
+ padding:7px 15px;border-radius:14px;display:flex;gap:7px;align-items:center;font-size:var(--flSm);white-space:nowrap
+}
+#flightLabDock .lrSteps kbd:not(:first-child){margin-left:7px}
+#flightLabDock .lrSteps kbd,#flightLabDock .lrTarget kbd{color:#ffdc91}
+#flightLabDock .lrPads{position:absolute;bottom:var(--lgPad);left:var(--lgPad);right:var(--lgPad)}
+#flightLabDock .lrReadout{position:relative;overflow:hidden}
+#flightLabDock .lrReadout:after{
+ content:'';position:absolute;left:0;bottom:0;height:3px;right:0;background:#97ebcf;transform:scaleX(var(--energy));transform-origin:left
+}
+#flightLabDock .lrReadout>div{display:grid;line-height:1.33;gap:2px;text-align:left;padding:2px 9px;min-width:64px}
+#flightLabDock .lrReadout small{color:#b0d7d0;font-size:10px;letter-spacing:.035em}
+#flightLabDock .lrReadout b{font-size:var(--flMd);font-weight:820}
+#flightLabDock .lrTools{display:contents}
+#flightLabDock .lrTools .lrDrive{margin-right:auto}
+#flightLabDock .lrTools .lrReview{margin-left:auto}
+#flightLabDock .lrTools .lrSeal{background:#f8ce81;color:#163732}
+#flightLabDock .lrTools .lrSeal:hover{background:#ffde9a}
+#flightLabDock .lrOptions .lrButton{width:35px;padding:5px}
+#flightLabDock .lrTouch{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+#flightLabDock .lrTouch>div{display:flex;gap:5px;align-items:center}
+#flightLabDock .lrTouch .lrButton{background:#072325bb;border:1px solid #d5f8ee38;min-height:43px;min-width:44px;touch-action:none}
+#flightLabDock .lrTouch .lrButton.picked{background:#b3f1db;color:#0c2826}
+#flightLabDock .lrTouch>div:first-child{display:grid;grid-template-columns:repeat(3,auto);width:min-content;gap:4px}
+#flightLabDock .lrTouch [data-hold=KeyW]{grid-column:2}
+#flightLabDock .lrTouch [data-hold=KeyA]{grid-column:1}
+#flightLabDock.flInside.flBare .lrSurface>:not(.lrField){display:none}
+#flightLabDock.flInside.flBare .flRestore{opacity:0}
+#flightLabDock.flInside.flBare .flRestore:hover{opacity:1}
+@media(max-width:1330px){
+ #flightLabDock .flIcons .lrOpen{min-width:36px;width:36px;padding:3px}
+ #flightLabDock .flIcons .lrOpen span{display:none}
+ #flightLabDock .lrRooms .lrButton{padding-inline:11px}
+ #flightLabDock .lrTools .lrButton{padding-inline:8px}
+}
+@media(min-width:1121px) and (max-width:1280px){
+ #flightLabDock .lrTools [data-do="fl:resetRoom"] span{display:none}
+}
+@media(max-width:1120px){
+ #flightLabDock .lrTop .lrRooms{position:static;transform:none}
+ #flightLabDock .lrBottom .lrTools .lrButton:not(.lrSeal) span{display:none}
+ #flightLabDock .lrTop .lrFaces{gap:2px}
+ #flightLabDock .lrTop .lrBird{width:33px;height:33px;min-width:0;min-height:0}
+ #flightLabDock .flIcons .lrOpen{min-width:30px;width:30px;min-height:30px}
+}
+@media(max-width:895px){
+ #flightLabDock .lrRooms .lrButton:not(.picked) span{display:none}
+ #flightLabDock .lrTop .lrBack span,#flightLabDock .lrReadout div:last-child{display:none}
+ #flightLabDock .lrCaption{padding:5px 9px}
+ #flightLabDock .lrBottom .lrButton{padding:4px 7px;min-width:30px;min-height:30px}
+ #flightLabDock .lrOptions .lrButton{width:30px}
+}
+@media(max-width:700px){
+ #flightLabDock .lrCaption{display:none}
+ #flightLabDock .lrInfo{min-width:248px;top:calc(var(--lgPad) + 54px);padding:7px 10px;line-height:1.32}
+ #flightLabDock .lrForce,#flightLabDock .lrWind{font-size:9px}
+ #flightLabDock .lrSteps{display:none}
+ #flightLabDock .lrTop .lrFaces .lrBird{width:30px;height:30px}
+ #flightLabDock .lrTop .lrBack{padding:5px 8px;min-height:37px}
+}
+@media(max-width:700px){
+ #flightLabDock .lrBottom .lrSeal span{display:none}
+}
+@media(max-width:595px){
+ #flightLabDock .lrReadout{position:absolute;bottom:calc(100% + 10px);left:0}
+ #flightLabDock .lrTools .lrDrive{margin-right:0}
+ #flightLabDock .lrTools .lrReview{margin-left:0;margin-right:auto}
+}
+@media(max-width:555px){
+ #flightLabDock .lrTop .lrFaces{position:absolute;top:48px;left:50%;transform:translateX(-50%);padding:3px}
+ #flightLabDock .lrInfo{top:calc(var(--lgPad) + 96px)}
+ #flightLabDock .lrBottom .lrButton{min-width:24px;width:26px;padding:3px}
+ #flightLabDock .lrBottom .lrGlass{gap:2px}
+ #flightLabDock .lrTop .lrRooms .lrButton span{display:block;font-size:10px}
+ #flightLabDock .lrTop .lrRooms .lrButton{padding:3px 6px;min-width:28px;gap:5px}
+ #flightLabDock .flIcons .lrOpen{width:26px;min-width:24px;min-height:26px;padding:3px}
+}
+@media(max-width:390px){
+ #flightLabDock .lrTop .lrRooms .lrButton:not(.picked) span{display:none}
+ #flightLabDock .lrTouch .lrButton{min-width:34px;padding:6px}
+ #flightLabDock .lrTouch>div:first-child{gap:2px}
+}
+@media(max-width:348px){
+ #flightLabDock .lrBottom{gap:3px}
+ #flightLabDock .lrBottom .lrGlass{gap:1px;padding:3px}
+ #flightLabDock .lrBottom .lrButton{width:24px}
+}
+@media(max-height:475px) and (max-width:595px){
+ #flightLabDock .lrInfo:not([hidden])~.lrPads .lrReadout{display:none}
+}
+@media(max-height:330px){
+ #flightLabDock .lrInfo .lrWind{display:none}
+}
+@media(max-height:520px){
+ #flightLabDock .lrCaption,#flightLabDock .lrSteps{display:none}
+ #flightLabDock .lrInfo{top:63px;line-height:1.12;padding:6px 9px;min-width:221px;max-width:245px}
+ #flightLabDock .lrForce,#flightLabDock .lrWind{font-size:9px}
+ #flightLabDock .lrTouch .lrButton{min-height:34px}
+}
+
+#flightLabDock.flBare .flBilateral{display:none}
+#flightLabDock .flBilateral{padding:0 12px 8px;flex:none}
+#flightLabDock .flBilateral .lrWings{display:flex;gap:17px;font-size:var(--flSm)}
+#flightLabDock .flBilateral .lrColumn{display:grid;grid-template-rows:1fr;grid-template-columns:repeat(4,1fr);flex:1}
+#flightLabDock .flBilateral .lrColumn:first-child{display:none}
+#flightLabDock .flBilateral .lrWing span{display:flex;align-items:center;justify-content:center;gap:7px;line-height:1.55}
+#flightLabDock .flBilateral .lrWing span:before{color:#c6ddd9;z-index:2}
+#flightLabDock .flBilateral .lrload:before{content:'Подъём'}
+#flightLabDock .flBilateral .lrdrag:before{content:'Сопр.'}
+#flightLabDock .flBilateral .lrlag:before{content:'Фаза'}
+@media(max-width:890px){
+ #flightLabDock .flBilateral .lrWing{grid-template-columns:60px repeat(3,1fr)}
+ #flightLabDock .flBilateral .lrWing span:before{display:none}
+}
+@media(max-width:670px){
+ #flightLabDock .flBilateral{padding:0 0 5px}
+ #flightLabDock .flBilateral .lrWings{gap:4px;font-size:9px}
+ #flightLabDock .flBilateral .lrWing{grid-template-columns:41px repeat(3,1fr)}
+}
+@media(min-width:1051px){
+ #flightLabDock .lrSteps{left:var(--lgPad);transform:none}
+}
+@media(max-height:520px){
+ #flightLabDock .flBilateral{display:none}
+}

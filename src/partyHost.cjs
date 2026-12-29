@@ -1,10 +1,10 @@
-const {gameName,forOne,cleanChoice,inPlay,teamGame,recordKey,timeRace,playerSort,names,cageLocked}=require('./partyRules.js')
+const {gameName,forOne,cleanChoice,inPlay,teamGame,recordKey,timeRace,playerSort,names,cageLocked,spoonGames:cutleryModes}=require('./partyRules.js')
 const {clamp,sum,delta,dist,len}=require('./partyTracks.js')
 const {carried}=require('./courier.js')
 const {randomBytes}=require('node:crypto')
 const trackGame=require('./partyTrackHost.cjs')
 const battleGame=require('./partyBattleHost.cjs')
-const modules={lens:require('./partyLensHost.cjs'),wires:require('./partyWiresHost.cjs'),echo:require('./partyEchoHost.cjs'),peak:require('./partyPeakHost.cjs'),nut:require('./partyNutHost.cjs'),battle:battleGame,swarm:battleGame,hide:require('./partyHideHost.cjs'),race:trackGame,relay:trackGame,radar:trackGame}
+const modules={spoons:require('./partySpoonsHost.cjs'),vault:require('./partyVaultHost.cjs'),cake:require('./partyCakeHost.cjs'),paw:require('./partyHushHost.cjs'),lens:require('./partyLensHost.cjs'),wires:require('./partyWiresHost.cjs'),echo:require('./partyEchoHost.cjs'),peak:require('./partyPeakHost.cjs'),nut:require('./partyNutHost.cjs'),battle:battleGame,swarm:battleGame,hide:require('./partyHideHost.cjs'),race:trackGame,relay:trackGame,radar:trackGame}
 const sid=()=>randomBytes(5).toString('hex')
 const busy=(r,p)=>inPlay(r.party?.a)&&!!r.party.slots.get(p.id)?.active
 const homeHeight=[.318,.26,.204,.289,.31,.292]
@@ -12,6 +12,9 @@ const MAX_ABSENCE=15000
 
 module.exports=function(api){
  const {send,say,all,act,progress}=api
+ function stamps(p){
+  if(p?.ws)send(p.ws,{t:'party',op:'stamps',won:cutleryModes.filter(mode=>p.stats?.seen?.includes('pwin:'+mode))})
+ }
  function occupied(r,p){
   return !!(api.pitch?.busy?.(r,p)||api.rides?.busy?.(r,p)||api.town?.busy?.(r,p))
  }
@@ -116,6 +119,7 @@ module.exports=function(api){
     const seen='pdone:'+a.mode
     const first=completed&&!games.includes(seen)
     if(first)games.push(seen)
+    if(success&&winner&&cutleryModes.includes(a.mode)&&!games.includes('pwin:'+a.mode))games.push('pwin:'+a.mode)
     const n=games.filter(x=>x.startsWith('pdone:')).length
     const long=Math.min(10,Math.floor((time-3400)/16000))
     const gained=(completed?13:4)+(winner?12:0)+(first?22:0)+(m.best&&old?5:0)+long*2
@@ -128,6 +132,8 @@ module.exports=function(api){
     if(a.mode==='battle'&&winner&&m.score>0)medal('partyAce')
     if(a.mode==='relay'&&m.time&&a.data.passes>0&&this.humans.length>=2)medal('partyRelay')
     if(n>=6)medal('partyShuffle')
+    if(cutleryModes.every(mode=>games.includes('pwin:'+mode))&&api.grantHat?.(p,19))medal('cutlery')
+    if(cutleryModes.includes(a.mode))stamps(p)
     r.dirty=true
    },
    finish(result={}){
@@ -171,7 +177,7 @@ module.exports=function(api){
    u.home=q.p.slice();u.original=q.rot.slice();u.m.bird=q.bird
    u.moved=0
   }
-  if(s.humans.length===1)forOne(a.mode,a.opt)
+  if(s.humans.length===1||a.mode==='spoons'&&s.humans.length<3)forOne(a.mode,a.opt)
   s.start=s.now;s.phase('ready',3750)
   s.logic.start()
   s.sync();s.poseFor()
@@ -193,6 +199,7 @@ module.exports=function(api){
   if(r.party===s)s.sync()
  }
  function join(r,p){
+  stamps(p)
   const s=r.party
   if(!s)return
   s.now=Date.now()

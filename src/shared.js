@@ -1,3 +1,8 @@
+import {newPranks} from './toysPlan.js'
+import {ceilingStart} from './ceilingLock.js'
+import {roostStart} from './roostRules.js'
+import {homeSwing} from './trapezeRules.js'
+import {worldAt,settings as museumPlaces} from './museumPlan.js'
 import {route,restNames} from './homingRules.js'
 import {reserveSites,reserveStart} from './reserveRules.js'
 import {prismDefault} from './fresnelRules.js'
@@ -42,6 +47,7 @@ function place(id,pos,title,icon,reach=.85,zone=0){
 place('seed',[-.64,1.31,2.73],'Кормушка','wheat',.67)
 place('toy',[-.57,1.87,2.69],'Подвеска с бусинами','sparkles',.98)
 place('lock',[0,1.75,2.37],'Музыкальный замок','bell-ring',1.15)
+place('swing',homeSwing,'Качели','wind',1.092)
 place('weight',[.65,1.54,3.6],'Кольцо противовеса','arrow-up',.5)
 place('latch',[.31,1.5,2.4],'Дверной засов','key-round',.65)
 place('water',[.68,1.27,2.88],'Поилка','droplet',.57)
@@ -98,8 +104,9 @@ for(let [id,pos,label,icon]of [
  place(id,pos,label,icon,1.36,1)
  sites[id].pinOnly=true
 }
+place('prisms',worldAt(museumPlaces[2].point),'Пульт призм','sun',2.62,1)
 export const at=(p,id)=>sites[id]&&dist(p,sites[id].pos)
-export const isCage=id=>['seed','toy','lock','weight','latch','water'].includes(id)
+export const isCage=id=>['seed','toy','lock','weight','latch','water','swing'].includes(id)
 export function available(id,s){
  const o=sites[id]
  if(!o||o.zone!==s.zone)return false
@@ -107,6 +114,8 @@ export function available(id,s){
  const specific=escapeAvailable(id,s)
  if(specific!==undefined)return specific
  switch(id){
+ case'prisms':return s.museum?.beam<3
+ case'swing':return !s.open
  case'lock':case'toy':case'weight':return !s.open&&!s.solved
  case'latch':return !s.open
  case'handle':return !s.handle
@@ -143,7 +152,7 @@ export function initial(){
  const pick=n=>Math.floor(Math.random()*n)
  let seq=[pick(3)]
  for(let i=1;i<4;i++)seq.push((seq[i-1]+1+pick(2))%3)
- return {reserve:reserveStart(rollPost()),reached:0,ways:[],trip:null,lamp:prismDefault(rollPost()),weather:windState(),attic:tiltDefault(rollPost()),postal:dispatch(),alley:localDefault(),freight:{},flowers:[],escape:escapeInitial(),zone:0,start:Date.now(),end:0,seq,notes:[],seen:false,held:0,by:'',solved:false,open:false,
+ return {pranks:newPranks(),skylight:false,rafters:ceilingStart(),roost:roostStart(),museum:{stones:0,beam:0,lenses:0,teeth:0,complete:false},reserve:reserveStart(rollPost()),reached:0,ways:[],trip:null,lamp:prismDefault(rollPost()),weather:windState(),attic:tiltDefault(rollPost()),postal:dispatch(),alley:localDefault(),freight:{},flowers:[],escape:escapeInitial(),zone:0,start:Date.now(),end:0,seq,notes:[],seen:false,held:0,by:'',solved:false,open:false,
  tiles:solvedCircuit.map(t=>turn(t,1+pick(3))),power:false,handle:false,window:false,vent:false,
  distracted:0,music:false,lights:false,address:[1+pick(8),1+pick(8),1+pick(8)],addressKnown:false,delivery:0,route:'',
  parts:[],twigs:[],secret:false,pairs:[],vanes:[false,false,false],direction:[pick(4),pick(4),pick(4)],

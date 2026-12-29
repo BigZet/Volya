@@ -1,5 +1,6 @@
 // Tree-ring observation post. The floor, window sills, suspension bridge
 // and lookout are walkable. Each cable is also a continuous perch.
+import {meshFace} from './climbing'
 import * as T from 'three'
 import {ao,block,box,C,cyl,flat,glow,grid,group,imageTex,mat,mesh,mix,oval,pack,PI,plane,ring,rng,rod,TAU,textured,tint,V} from './geo'
 import {bolt,books,china,circ,cloth,curved,disk,finishes,grain,metal,profile,smooth,tile} from './details'
@@ -388,6 +389,10 @@ function stringLights(w,q,m){
 function ladder(w,q,m){
  const x=24.673,z=27.311
  const y=w.terrain(x,z)-.221
+ const ladder=meshFace(x-.422,z,-1,0,.554,y+.255,15.137,'Верёвочная лестница','rope')
+ ladder.slope=-.387/(14.964-y)
+ ;(w.climbFaces??=[]).push(ladder)
+ for(const edge of [-1,1])q.pole([x-.38,y,z+edge*.18],[x,15.08,z+edge*.18],.016,m.plywood,0xb78755,6,.016,true)
  for(let s of [-1,1])q.pole([x-.381,y,z+s*.283],[x,15.274,z+s*.283],.063,m.plywood,0x976742,7,.051,true)
  const n=Math.ceil((15-y)/.349)
  for(let j=1;j<n;j++){

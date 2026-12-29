@@ -1,8 +1,12 @@
-import {forOne,teamSetting,catalog,inPlay,gameName,gameColors,teamGame,trackGame,timeRace,habitats,cleanChoice,trackFor,formatValue,recordKey,titleChoice,playerSort,timeText,distanceText,cageLocked} from './partyRules.js'
+import {forOne,teamSetting,catalog,inPlay,gameName,gameColors,teamGame,trackGame,stageGame,timeRace,habitats,cleanChoice,trackFor,formatValue,recordKey,titleChoice,playerSort,timeText,distanceText,cageLocked,partyCategory,partyNext,spoonGames} from './partyRules.js'
 import {survey} from './partySurvey.js'
 import {tracks} from './partyTracks.js'
 import {I,K,safe,face,title,btn,sub} from './ui'
 const soloTips={
+ spoons:'Среди четырёх птиц прячется сорока. На E откройте стойку, клюя в жёлтом секторе. Бросьте ложку в чашку на ЛКМ и сравните следы в досье на Tab. Один может быть подложным. Проверьте ложку в рамке на F.',
+ vault:'Два лабиринта, один рычаг. На WASD наклоняйте обе доски. Орехи катятся до стенки и должны одновременно попасть в замки. Цифра доски удержит её орех на один ход. На Z верните ход.',
+ cake:'Несите поднос на D, взлетайте пробелом. Пролетите над чайником и под скалкой. Подведите верх торта к украшению и на F замрите на полсекунды. На финише поставьте поднос на блюдо.',
+ paw:'Переберитесь под зелёную крышу. У кольца нажмите E и тяните на A, затем бегите на D. Взлетайте пробелом. Отвлекайте кота свистом на F. Если застряли в клубке, клюйте на E.',
  race:'Летите за золотой искрой. Проходите кольца по центру, чтобы разогнаться. На повторном старте можно состязаться со своим лучшим полётом.',
  hide:'Ищите замаскированных попугаев. Нажмите Q и прислушайтесь к отклику. Подберитесь поближе, наведите прицел на птицу и нажмите ЛКМ.',
  battle:'Стреляйте семечками на ЛКМ. Ловите золотую полоску повторным нажатием R при перезарядке. Корзинка в центре восстановит здоровье.',
@@ -16,6 +20,8 @@ const soloTips={
  lens:'Впишите птицу в рамку, меняя зум колёсиком. Нажмите ЛКМ в разгар нужного жеста. Лучший снимок ищите в альбоме на N.'
 }
 function blurb(a,info){
+ if(a.mode==='spoons'&&a.opt.roster)return 'Все заодно! Найдите сороку среди четырёх птиц. На E откройте стойку, клюя в секторе. На F поставьте рамку на пути напарника. Бросьте ложку в чашку на ЛКМ, сравните следы на Tab. Один знак может быть чужим.'
+ if(a.mode==='vault'&&a.opt.glass)return 'Обеим сторонам видны все стенки. Выберите общий наклон на WASD или примите ход друга пробелом. Орехи катятся до упора. Попадите во все замки одновременно.'
  if(a.mode==='relay'&&a.opt.catch)return 'Курьеры меняются по очереди. У коралловых ворот бросайте письмо ЛКМ, а партнёр ловит на F в зелёной зоне. Оба должны лететь. Промах добавляет две секунды.'
  return info.rules
 }
@@ -35,37 +41,68 @@ const shortOptions=(a)=>{
  }
  return hint('flag',titleChoice(a))
 }
-// The dancers always use their own stage. Other games show a real view
-// of the venue available in this chapter, loaded only on selection.
-const venue={race:1,hide:2,battle:1,relay:1,swarm:0,nut:0,peak:1,wires:0,radar:2,lens:0}
+// The stage games keep their own scenery across chapters.
+const venue={spoons:0,race:1,hide:2,battle:1,relay:1,swarm:0,nut:0,peak:1,wires:0,radar:2,lens:0}
 function coverArt(mode,zone){
- return mode+(mode==='echo'||venue[mode]===zone?'':zone)
+ return mode+(stageGame(mode)||venue[mode]===zone?'':zone)
+}
+const subtitles={
+ spoons:'Детектив в полёте',
+ paw:'Побег от кота',cake:'Равновесие',vault:'Головоломка',race:'На время',hide:'Маскировка',
+ battle:'Семечки в бою',relay:'Доставка писем',swarm:'Защита корзины',nut:'Быстрые передачи',
+ peak:'Битва за жёрдочку',echo:'Память и танцы',wires:'Точность посадки',radar:'Полёт по рации',lens:'Творчество'
+}
+function spoons(m,results=false){
+ const done=m.g.hats?.includes(19)?spoonGames:m.stamps||[]
+ const next=partyNext(m),complete=!next
+ const names=spoonGames.map(k=>gameName(k).name)
+ const tip=complete?'Корона из ложек в гардеробе':'Победите в трёх играх · '+names.join(', ')
+ const dots=spoonGames.map(k=>'<i class="'+(done.includes(k)?'got':'')+'">'+I(done.includes(k)?'check':gameName(k).icon,15)+'</i>').join('')
+ const label=results&&!complete?'Дальше · '+gameName(next).name:'Корона из ложек'
+ const verb=complete?'Получена':results?'Победы для короны':'Победите в трёх играх'
+ return '<button class="pSpoons'+(complete?' complete':'')+'" title="'+tip+'" data-do="party-spoons"><span>'+I('crown',21)+'</span><b>'+label+'<small>'+verb+(complete?'':' · '+done.length+' из 3')+'</small></b><em>'+dots+'</em></button>'
+}
+function library(m,zone){
+ const filter=m.filter||'all',g=m.g,locked=cageLocked(g.s)
+ const all=catalog.filter(x=>m.available(x.id))
+ const modes=all.filter(x=>partyCategory(x.id,filter))
+ const tabs=[['all','Все '+all.length],['team','Вместе'],['score','На спор']].map(([key,label])=>
+  '<button data-do="party-filter-'+key+'" aria-pressed="'+(filter===key)+'">'+label+'</button>').join('')
+ const nav=modes.map(x=>{
+  const picked=m.selected===x.id
+  const win=spoonGames.includes(x.id)&&(m.stamps?.includes(x.id)||g.hats?.includes(19))
+  const seen=Object.keys(g.stats?.best||{}).some(k=>k.startsWith('party:'+x.id+':'+zone+':'))
+  const icon=locked&&x.id!=='echo'?'lock-keyhole':win?'crown':picked?'chevron-right':seen?'medal':''
+  const alt=locked&&x.id!=='echo'?'Доступно после побега из клетки':x.headline
+  return '<button title="'+alt+'" style="--tone:'+x.tone+'" data-do="party-select-'+x.id+'" aria-pressed="'+picked+'">'+
+    '<span style="--preview:url(art/party-'+coverArt(x.id,zone)+'.webp)">'+I(x.icon,14)+'</span>'+
+    '<b>'+x.name+'<small>'+subtitles[x.id]+'</small></b>'+(icon?I(icon,15):'')+'</button>'
+ }).join('')
+ const dice=locked?'<button data-do="party-select-echo" title="Танцы доступны в клетке">'+I('audio-lines',18)+'<b>Танцы</b></button>':
+   '<button data-do="party-random" title="Предложить другую игру">'+I('dice-5',18)+'<b>Случайная</b></button>'
+ return '<div class="pLibrary"><div class="pGenre"><div>'+tabs+'</div>'+dice+'</div><div class="pNav" style="--rows:'+Math.ceil(all.length/2)+'">'+nav+'</div></div>'
 }
 function choose(m){
  let {g}=m,mode=m.selected,info=gameName(mode),zone=g.s.zone
  let opt=cleanChoice(mode,m.options[mode]),a={mode,zone,opt},track=trackGame(mode)?trackFor(a):null
- if(g.players.size===1)forOne(mode,opt)
+ if(g.players.size===1||mode==='spoons'&&g.players.size<3)forOne(mode,opt)
  let options=info.settings.map(([id,caption,labels])=>{
   let route=labels==='course'
   if(route)labels=tracks[zone].map(t=>t.name)
   if(mode==='battle'&&id==='hard'&&g.players.size===1)labels=['Два бота','Один бот']
-  if(g.players.size===1&&teamSetting(mode,id))return ''
+  if((g.players.size===1||mode==='spoons'&&g.players.size<3)&&teamSetting(mode,id))return ''
   if(mode==='hide'&&id==='hard'&&g.players.size===1){caption='Цель';labels=['3 за 90 с','4 за 2 мин']}
   let selected=opt[id]
   if(route)return '<div class="pRoute"><div class="pRouteTop"><button title="Предыдущая трасса" data-do="party-opt-'+id+'-'+((selected+labels.length-1)%labels.length)+'">'+I('chevron-left',21)+'</button><div><strong>'+labels[selected]+'</strong><i>'+shortOptions(a)+'</i></div><button title="Следующая трасса" data-do="party-opt-'+id+'-'+((selected+1)%labels.length)+'">'+I('chevron-right',21)+'</button></div></div>'
   return '<div class="pSetting"><span>'+caption+'</span><div>'+labels.map((x,i)=>'<button data-do="party-opt-'+id+'-'+i+'" aria-pressed="'+(selected===i)+'">'+x+'</button>').join('')+'</div></div>'
  }).join('')
  const best=g.stats?.best?.[recordKey(a)],multi=g.players.size>1,blocked=cageLocked(g.s)&&mode!=='echo'
- const nav=catalog.filter(x=>m.available(x.id)).map(x=>{
-  const seen=Object.keys(g.stats?.best||{}).some(k=>k.startsWith('party:'+x.id+':'+zone+':'))
-  return '<button title="'+safe(x.headline)+'" style="--tone:'+x.tone+'" data-do="party-select-'+x.id+'" aria-pressed="'+(mode===x.id)+'"><span>'+I(x.icon,18)+'</span><b>'+x.name+'</b>'+I(mode===x.id?'chevron-right':seen?'medal':teamGame(x.id)?'users-round':'',15)+'</button>'
- }).join('')
  const call=multi?'Позвать стаю':mode==='race'?'На старт':'Начать игру'
- const joint=teamGame(mode)||mode==='wires'&&opt.sync||mode==='lens'&&!opt.pvp
+ const joint=teamGame(mode)||mode==='wires'&&opt.sync||mode==='lens'&&!opt.pvp||mode==='spoons'&&opt.roster
  const category=joint?(multi?'Вместе':'Тренировка'):timeRace(mode)?'На время':'На очки'
  const ready=blocked?'<p class="pLock">'+I('lock-keyhole',17)+'Сначала откройте дверцу клетки.</p>':'<div class="pJoin">'+button('open',multi?'users-round':'play',call,'gold')+(multi?smallBtn('solo','bird','Соло'):'')+'</div>'
- return title('gamepad-2','Игры стаи',habitats[zone]+' · '+(multi?'В стае '+g.players.size+' из 6':'Можно играть одному'))+
- '<div class="pShelf"><div class="pNav">'+nav+'</div>'+
+ return '<div class="pLibraryTop">'+title('gamepad-2','Игры стаи',habitats[zone]+' · '+(multi?'В стае '+g.players.size+' из 6':'Можно играть одному'))+spoons(m)+'</div>'+
+ '<div class="pShelf">'+library(m,zone)+
  '<section class="pPoster" style="--tone:'+info.tone+'">'+
  '<div class="pArt art-'+mode+'" style="--hero:url(art/party-'+coverArt(mode,zone)+'.webp)"><div>'+I(info.icon,17)+' '+category+'</div><strong>'+info.headline+'</strong>'+survey(track,opt.route,m.plan)+'</div>'+
  '<p>'+(multi?blurb(a,info):soloTips[mode])+'</p><div class="pOptions">'+options+'</div>'+
@@ -114,6 +151,10 @@ function running(m){
 function rowLabel(id,m,a){
  if(m.left||m.offline)return '—'
  switch(id){
+  case'paw':return 'Открыто · '+m.pulls+'  /  Помощь · '+(m.help+m.saves+m.diversions)
+  case'cake':return 'Украшения · '+m.gifts+'  /  Подхваты · '+m.catches
+  case'vault':return 'Ходы · '+m.moves+'  /  Зажимы · '+m.pins
+  case'spoons':return 'Победы · '+m.wonCases+'  /  Ложки · '+m.parcels+'  /  Проверки · '+m.inspected
   case'race':return m.time?m.clean+' по центру':m.score+' / '+a.data.total+' ворот'
   case'relay':return a.data.manual?'Поймано писем · '+m.caughtMail:'Передачи · '+a.data.passes
   case'radar':return 'Метки · '+m.score
@@ -162,6 +203,7 @@ function results(m){
  return title(win?'trophy':'flag',safe(titleText),info.name+' · '+habitats[a.zone])+
  '<section class="pLobby" style="--tone:'+info.tone+'"><div class="pSub">'+I(info.icon,18)+'<span>'+titleChoice(a)+'</span></div>'+
  cover+'<div class="pCards">'+rows+'</div>'+sectors(m)+(foot?'<p class="caption">'+safe(foot)+'</p>':'')+reward+
+ (spoonGames.includes(a.mode)&&mine?.participated&&win?spoons(m,true):'')+
  '<div class="pJoin">'+button('again','rotate-ccw','Ещё раз','gold')+button('menu','grid-2x2','Другие игры')+smallBtn('resume','wind','В мир')+'</div></section>'
 }
 export function partyPanel(m){

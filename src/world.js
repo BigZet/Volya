@@ -6,11 +6,16 @@ import {exposedPerches} from './worldLanding'
 import {initial,startPositions} from './shared'
 import {apartment} from './apartment'
 import {city} from './neva'
+import {aerostat} from './aerostat'
+import {flyingWhale} from './blueWhale'
+import {roostHouse} from './roostArt'
+import {museumHall} from './museumHall'
 import {rainforest} from './isles'
 
 export class World {
  constructor(zone=0,s=initial()){
   this.zone=zone
+  this.museumOpen=zone===1
   this.scene=new T.Scene()
   this.boxes=[]
   this.perches=[]
@@ -25,6 +30,7 @@ export class World {
   this.g=group(this.scene)
   this.live=group(this.scene)
   ;[apartment,city,rainforest][zone](this,s)
+  if(zone===1){aerostat(this);flyingWhale(this);museumHall(this);roostHouse(this)}
   pack(this.g)
   this.bake?.()
   indexWorld(this)

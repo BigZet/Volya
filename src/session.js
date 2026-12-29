@@ -1,4 +1,5 @@
 import {wing} from './wing'
+import {FormationClock} from './formationClock'
 import {remember,samplePath} from './remote'
 import {homing} from './homing'
 import {rescue} from './rescue'
@@ -24,10 +25,22 @@ import {freeShoulder,dockman} from './berth'
 import {shipmate,captainCloseup} from './captain'
 import {testConsole} from './testConsole'
 import {party} from './party'
+import {raid} from './raid'
+import {dive} from './dive'
+import {rookery} from './rookery'
 import {escape} from './escape'
 import {statsMessage,updateMeters} from './profile'
 import {newProfile} from './progression'
 import {paintBird} from './pigment'
+import {climbTarget} from './climbing'
+import {rollBody,restoreRoot} from './stunts'
+import {ceilingTarget,hanging} from './ceiling'
+import {ballet} from './ballet'
+import {ruby} from './ruby'
+import {roost} from './roost'
+import {museum} from './museum'
+import {pocket} from './pocket'
+import {reel} from './reel'
 import {findRail,tryPerch} from './landing'
 import * as T from 'three'
 import {wear} from './attire'
@@ -39,16 +52,25 @@ import {prepareBirds} from './rig'
 import {V,group,ao,dispose,PI,mix} from './geo'
 import {startPositions,sites,available,hint,pairIds,pairWin,zoneNames,beadNames,birds,clamp,dist,partIds,rings,vortex,isCage} from './shared'
 import {attend} from './attention'
+import {duetCue,duetStep} from './duet'
+import {unpackMotion} from './motionWire'
 import {Flight,wrap,toward,heights,cast} from './flight'
 import {Moment} from './moment'
 import {Effects} from './particles'
+import {WindSight} from './windSight'
 import {Overlay} from './overlay'
 import {panel,response,refresh,followJournal} from './dialogs'
 import {$,prefs,toast,showBox,hideBox,earn,get,set,persist,safe} from './ui'
-import {ambient,sfx,sample,azimuth} from './sound'
+import {quietFlight,ambient,sfx,sample,azimuth} from './sound'
 
+import {trapeze} from './trapeze'
+import {ceilingGame} from './ceilingGame'
+import {toys} from './toys'
+import {regatta} from './regatta'
+import {tow} from './tow'
+import {wash} from './wash'
 import {Optic} from './optic'
-const gestures=['peck','call','dance','preen','wave','heart','flap']
+const gestures=['peck','call','dance','preen','wave','heart','flap','juggle']
 export class Session{
  constructor(o){
   this.o=o;this.send=o.send;this.cam=new T.PerspectiveCamera(prefs.fov,1,.013,430)
@@ -60,14 +82,14 @@ export class Session{
   this.optic=new Optic(this.renderer)
   this.world=null;this.flight=null;this.stats=newProfile();this.s={};this.players=new Map();this.marks=new Map()
   this.local=['127.0.0.1','localhost','[::1]'].includes(location.hostname)
-  this.timeDelta=0;this.t=0;this.lastTime=performance.now()
+  this.sharedTime=new FormationClock();this.t=0;this.lastTime=performance.now()
   this.active=false;this.dead=false;this.serial=0;this.lastSend=0;this.lastBird=-1;this.b=0;this.skin=0
   this.cool=0;this.ping=0;this.focus='';this.lastPeck=-2;this.didFly=false;this.lastSkill=0;this.lastRing=-1
   this.moments=new Set();this.keys=new Set();this.locked=false;this.blockPause=0;this.senseEnd=0;this.looked=false;this.dialog=''
   this.overlay=new Overlay(this)
   this.timers=new Set();this.signal=new AbortController()
-  this.town={journal:path=>this.case.journal(path),facts:list=>this.case.facts(list),busy:()=>this.wx?.busy()||this.alley?.busy()||this.quay?.busy()||this.case?.busy()||this.forest?.busy()||false}
-  this.modules=[this.commands=testConsole(this),this.party=party(this),this.journey=journey(this),this.field=field(this),this.temple=temple(this),this.rescue=rescue(this),this.homing=homing(this),this.forest=reserve(this),this.wx=wind(this),this.quay=quay(this),this.postal=postal(this),this.lockwork=lockwork(this),this.fresnel=fresnel(this),this.bazaar=bazaar(this),this.alley=alley(this),this.pitch=pitch(this),this.rides=rides(this),this.darkroom=darkroom(this),this.cargo=cargo(this),this.escape=escape(this),this.case=north(this),this.atlas=atlas(this),this.wing=wing(this)]
+  this.town={journal:path=>this.case.journal(path),facts:list=>this.case.facts(list),busy:()=>this.raid?.busy()||this.dive?.busy()||this.rookery?.busy()||this.wx?.busy()||this.alley?.busy()||this.quay?.busy()||this.case?.busy()||this.forest?.busy()||false}
+  this.modules=[this.commands=testConsole(this),this.reel=reel(this),this.party=party(this),this.raid=raid(this),this.dive=dive(this),this.rookery=rookery(this),this.trapeze=trapeze(this),this.rafters=ceilingGame(this),this.regatta=regatta(this),this.tow=tow(this),this.wash=wash(this),this.ruby=ruby(this),this.roost=roost(this),this.museum=museum(this),this.pocket=pocket(this),this.ballet=ballet(this),this.journey=journey(this),this.field=field(this),this.temple=temple(this),this.rescue=rescue(this),this.homing=homing(this),this.forest=reserve(this),this.wx=wind(this),this.quay=quay(this),this.postal=postal(this),this.lockwork=lockwork(this),this.fresnel=fresnel(this),this.bazaar=bazaar(this),this.alley=alley(this),this.pitch=pitch(this),this.rides=rides(this),this.darkroom=darkroom(this),this.toys=toys(this),this.cargo=cargo(this),this.escape=escape(this),this.case=north(this),this.atlas=atlas(this),this.wing=wing(this)]
   this.applyPrefs();this.bind()
   this.clock=setInterval(()=>{this.send({t:'ping',n:Date.now()});if(!this.active||document.hidden)ambient(-1)},3800)
   this.frame()
@@ -79,7 +101,7 @@ export class Session{
    if(result)return result
   }
  }
- now(){return Date.now()+this.timeDelta}
+ now(){return this.sharedTime?.read(performance.now())??Date.now()}
  // A portrait reverses the picture, not the direction of a peck or a landing.
  // Only the origin and direction are needed. No second render pass.
  get aimCam(){
@@ -111,7 +133,8 @@ export class Session{
  }
  receive(m){
   if(this.dead)return
-  if(m.time)this.timeDelta=m.time-Date.now()
+  if(m.t==='pong')this.ping=Math.max(0,Date.now()-m.n)
+  if(m.time||m.t==='frame')this.sharedTime?.receive(performance.now(),m.t==='frame'?m.at:m.time,m.t==='pong'?this.ping:null)
   if(this.hook('receive',m))return
   switch(m.t){
    case'medal':earn(m.id);break
@@ -137,14 +160,11 @@ export class Session{
      let p=this.players.get(id)
      if(!p||id===this.id)continue
      p.goal.set(x,y,z);p.turn=yaw;p.tilt=pitch;p.flags=flags
+     p.motion=unpackMotion(p.motion,channels)
      remember(p,m.at,stamp,performance.now(),m.zone)
-     if(channels?.length===11||channels?.length===15){
-      const [phase,rate,path,look,brake,impact,cruise,span,bank,landing,gliding,across,along,strideSpeed,rooftop]=channels
-      p.motion=Object.assign(p.motion||{remote:true},{phase,rate,path,look,brake,impact,cruise,span,bank,landing,gliding,across,along,strideSpeed,rooftop})
-     }
     }
     break
-   case'pong':this.ping=Math.max(0,Date.now()-m.n);this.timeDelta+=this.ping*.5;break
+   case'pong':break
    case'msg':toast(m.text,m.icon);break
    case'state':this.change(m.s);break
    case'chat':
@@ -163,7 +183,10 @@ export class Session{
    for(let m of this.moments)m.end()
    this.moments.clear()
    if(!this.world)return
-   this.effects?.destroy()
+   this.anemometer?.mesh.geometry.dispose()
+  this.anemometer?.mesh.material.dispose()
+  this.anemometer=null
+  this.effects?.destroy()
    for(let p of this.players.values()){p.actor?.dispose();p.actor=null;if(p.shade)dispose(p.shade);p.shade=null}
    if(this.bill){dispose(this.bill);this.bill=null}
    this.cam.removeFromParent()
@@ -190,6 +213,7 @@ export class Session{
    world.ready=Promise.all(world.pending)
    this.applyPrefs()
    this.effects=new Effects(world.scene)
+   this.anemometer=new WindSight(this.effects.g,s.zone)
    this.rail=null;this.nextSeatHint=0
    this.flight=new Flight(world,this.s,p,this.b,rot,(key,v)=>this.motion(key,v))
    for(let pl of this.players.values())this.spawn(pl)
@@ -284,6 +308,7 @@ export class Session{
     this.flight.settle([.423+(this.b-.5)*.021,.825,-4.126],0)
    }
   }
+  if(s.skylight!==prev.skylight)this.flight.attach(s)
   if(s.open!==prev.open){
    this.flight.attach(s);sfx('open')
    if(!s.solved&&s.by&&s.by!=='voice')earn('duo')
@@ -315,7 +340,11 @@ export class Session{
   }
  }
  network(){
-  if(this.active&&this.flight){this.send(this.flight.packet());this.lastSend=performance.now()}
+  if(this.active&&this.flight){
+   const packet=this.flight.packet()
+   packet.phaseAt=Math.round(this.t*1000)
+   this.send(packet);this.lastSend=performance.now()
+  }
  }
  link(){return location.origin+location.pathname+'?room='+this.code}
  async copy(text){
@@ -331,6 +360,7 @@ export class Session{
  leaveFitting(){if(this.fitting){this.fitting.dispose();this.fitting=null}}
  show(id){
   if(!this.active)return
+  if(this.dialog==='replay'&&id!=='replay')this.reel.dismiss('replay')
   if(this.story)this.story.end()
   if(!this.dialog){
     this.restoreLock=this.locked;this.originMenu=false
@@ -406,6 +436,25 @@ export class Session{
    if(this.lastRing===index&&this.t-this.ringTime<.41)return
    this.lastRing=index;this.ringTime=this.t;this.network();this.send({t:'ring',i:index});return
   }
+  if(kind==='stunt'){
+   sample('wings',1.22,index===2?.674:.934,.227,.624)
+   return
+  }
+  if(kind==='ceiling'){
+   this.rail=null;this.network();sfx('tramRail',0,.246)
+   this.overlay.label('Вниз головой! WASD — перебрать лапами, X — спрыгнуть.',2.73)
+   return
+  }
+  if(kind==='hop'){sfx('step',0,.33);return}
+  if(kind==='grip'||kind==='hook'){
+   sfx(kind==='grip'&&index==='bars'?'tramRail':'step',0,kind==='grip'?.257:.163)
+   return
+  }
+  if(kind==='cling'){
+   this.rail=null;this.network()
+   if(!this.clingIntro){this.clingIntro=true;this.overlay.label('Зацепились! W и S — вверх и вниз, A и D — вбок. Пробел — оттолкнуться.',4.39)}
+   return
+  }
   if(kind==='seat'){
    if(index===freeShoulder){
     const f=this.flight
@@ -421,11 +470,22 @@ export class Session{
   }
   if(kind==='tired'){this.overlay.label('Пора передохнуть. Планируйте к опоре или перекусите на I.',3);return}
   if(kind==='jump'){this.didFly=true;return}
-  if(kind==='beat'){
-    const phase=this.flight.duration
-    const rate=.331/phase*(.964+.076*Math.random())
-    sample('wings',index*(this.b===2?1.36:1.99),rate,.554,.316)
-    return
+  if(kind==='bump'){
+   sample('foley',.266+.86*index,.83+.17*this.b,.041,.218)
+   const f=this.flight
+   if(index>.385)this.effects.burst(f.p,'puff',this.b,Math.round(index*5),this.s.zone?.9:.51)
+   if(this.actor&&index>.55)this.actor.move('startle',this.t,.19)
+   return
+  }
+  if(kind==='beat'||kind==='land')return
+  if(kind==='ski'){
+   sfx('water',0,.49)
+   this.overlay.label('По воде! A и D поворачивают, пробел подбрасывает вверх.',2.9)
+   return
+  }
+  if(kind==='skiOff'){
+   if(index>=5)this.overlay.label('Скольжение по воде · '+Math.floor(index)+' м')
+   return
   }
   if(kind==='water'){
    this.effects.burst(this.flight.p,'puff',4,17,3.4)
@@ -443,6 +503,7 @@ export class Session{
    const spawn=(kind,count)=>this.effects.burst(local,kind,p.bird,count,this.s.zone?1.8:1)
    const begin=key=>p.actor.move(key,this.t)
    if(gestures.includes(a))begin(a)
+   duetCue(this,m)
    switch(a){
     case'peck':sfx('peck',p.bird,volume,pan);break
     case'call':sfx('call',p.bird,volume,pan);spawn('note',3);if(!me)this.overlay.label(p.name+' зовёт стаю');break
@@ -454,6 +515,7 @@ export class Session{
     case'bell':sfx('bell',data);this.overlay.label(beadNames[data],.82);break
     case'tick':sfx('peck',0,.39);break
     case'cat':
+     begin('startle')
      sfx('cat',0,volume,pan)
      if(me){this.overlay.flash();f.fly=true;f.v.set(-2.4,1.72,2.64)}
      break
@@ -655,6 +717,9 @@ export class Session{
    k.add(key)
    if(e.repeat)return
    switch(key){
+    case'KeyX':
+     if(!this.mount&&!this.party?.busy()&&!this.town.busy()&&!this.rides?.busy()&&!this.roost?.resting()&&!this.trapeze?.riding?.())this.flight.hop()
+     break
     case'Space':this.flight.flap();this.didFly=true;break
     case'Tab':this.sense=true;break
     case'KeyL':this.show('party');break
@@ -686,10 +751,11 @@ export class Session{
   if(dx||dy){this.flight.look(dx*dt*1.99,dy*dt*1.53);this.looked=true}
   return {
     forward:held('KeyW')-held('KeyS')+(this.touchF||0),right:held('KeyD')-held('KeyA')+(this.touchX||0),
-    up:held('Space'),assist:prefs.flaps,down:Math.max(held('KeyX'),held('ControlLeft'),held('ControlRight')),run:held('ShiftLeft')||held('ShiftRight')
+    up:held('Space'),perch:held('KeyZ'),assist:prefs.flaps,down:Math.max(held('KeyX'),held('ControlLeft'),held('ControlRight')),run:held('ShiftLeft')||held('ShiftRight')
   }
  }
  updateActors(dt){
+  duetStep(this)
   const f=this.flight
   for(const p of this.players.values()){
     let a=p.actor;if(!a)continue
@@ -697,10 +763,10 @@ export class Session{
     attend(this,p)
     if(me){
      obj.visible=f.subject;obj.position.copy(f.p);obj.rotation.y=f.heading
-     f.drive.perch=!!(f.seat||f.perched&&!f.perched.id)
+     f.drive.perch=!!(f.seat&&!f.seat.cling||f.perched&&!f.perched.id)
      a.update(this.t,dt,f.fly,f.walk,f.fast,f.pitch+f.orbitPitch,f.lean,f.glide,f.land,this.story?null:f.drive)
      this.bill.visible=!obj.visible
-     if(this.bill.userData.animate)this.bill.userData.animate(f,this.t,this.t-this.lastPeck,prefs.sway)
+     if(this.bill.userData.animate)this.bill.userData.animate(f,this.t,this.t-this.lastPeck,prefs.sway,a)
      else {
      let t=this.t-this.lastPeck,hit=t<=.33?Math.sin(t/.33*PI):0
      const th=Math.tan(this.cam.fov*PI/360),fl=f.fly
@@ -710,30 +776,39 @@ export class Session{
      this.bill.scale.setScalar(.75)
      }
     }else{
+     restoreRoot(obj)
      if(!samplePath(obj.position,p,performance.now())){
       if(obj.position.distanceToSquared(p.goal)>(this.s.zone?90:8))obj.position.copy(p.goal)
       obj.position.lerp(p.goal,1-Math.exp(-17*dt))
      }
-     obj.rotation.y=toward(obj.rotation.y,p.turn,19,dt)
-     p.lean=T.MathUtils.damp(p.lean,clamp(-wrap(p.turn-obj.rotation.y),-.59,.59),9,dt)
-     p.pitch=T.MathUtils.damp(p.pitch,p.tilt,14,dt)
-     const d=p.motion
-     if(d)d.perch=!!(p.flags&32)&&!d.rooftop
-     a.update(this.t,dt,!!(p.flags&1),!!(p.flags&2),!!(p.flags&4),p.pitch,d?.bank??p.lean,d?.gliding??(p.flags&8?1:0),d?.landing??(p.flags&16?.76:0),d)
+     const d=p.onScreen||p.motion,bits=p.onScreen?.flags??p.flags
+     const facing=p.onScreen?.turn??p.turn
+     obj.rotation.y=p.onScreen?facing:toward(obj.rotation.y,facing,19,dt)
+     p.lean=T.MathUtils.damp(p.lean,clamp(-wrap(facing-obj.rotation.y),-.59,.59),9,dt)
+     p.pitch=T.MathUtils.damp(p.pitch,p.onScreen?.tilt??p.tilt,18,dt)
+     if(d)d.perch=!!(bits&32)&&!d.rooftop&&!(d.climb>.3)
+     const ride=this.rides?.pose?.(p,obj)
+     a.update(this.t,dt,ride?.fly??!!(bits&1),ride?.walk??!!(bits&2),ride?.fast??!!(bits&4),p.pitch,d?.bank??p.lean,d?.gliding??(bits&8?1:0),d?.landing??(bits&16?.76:0),d)
      let center=obj.position.clone();center.y+=heights[p.bird]*.5
      obj.visible=this.cam.position.distanceTo(center)>.138
     }
+    const drive=me?f.drive:(p.onScreen||p.motion),invert=drive?.invert||0
+    rollBody(obj,invert>0?Math.PI*invert:drive?.twist,invert>0?(heights[p.bird]+.053)/.99:heights[p.bird])
+    a.hat?.userData.tick?.(dt,me?f.fly:!!(p.flags&1),me?f.walk:!!(p.flags&2))
     if(me){
      if(f.seat||f.perched&&!this.mount||f.fly&&this.world.waterAt?.(f.p.x,f.p.z))p.shade.visible=false
      else p.shade.place(obj.position,obj.rotation.y,this.mount?0:f.p.y-f.ground)
-    }else if(p.flags&1||p.flags&32&&!p.motion?.rooftop)p.shade.visible=false
+    }else if((p.onScreen?.flags??p.flags)&1||((p.onScreen?.flags??p.flags)&32)&&!(p.onScreen||p.motion)?.rooftop)p.shade.visible=false
     else p.shade.place(obj.position,obj.rotation.y,0)
   }
  }
  hazards(dt){
   if(this.s.zone!==1||!this.world.hawk||this.s.hawk>this.now()||this.t<this.nextHawk)return
   const f=this.flight,d=f.p.distanceTo(this.world.hawk)
-  if(d<6.5*(1+.2*(this.stats.skills.guard||0))&&this.t>(this.nearWarning||0)){this.overlay.label('Ястреб рядом. Нырните ниже или отпугните его криком аратинги.',2.6);this.nearWarning=this.t+6}
+  if(d<6.5*(1+.2*(this.stats.skills.guard||0))&&this.t>(this.nearWarning||0)){this.overlay.label('Ястреб рядом. Нырните ниже или отпугните его криком аратинги.',2.6);this.nearWarning=this.t+6
+   const gap=this.world.hawk.clone().sub(f.p),turn=Math.atan2(-gap.x,-gap.z)-f.heading
+   if(!f.fly)this.players.get(this.id)?.actor?.move('startle',this.t,Math.atan2(Math.sin(turn),Math.cos(turn)))
+  }
   if(d<1.75){
    this.nextHawk=this.t+7+1.4*(this.stats.skills.guard||0);this.overlay.flash();sfx('fail')
    f.v.y=-7;f.v.x+=7;f.energy*=.4
@@ -745,8 +820,17 @@ export class Session{
   this.raf=requestAnimationFrame(this.frame)
   if(!this.active||document.hidden)return
   const now=performance.now(),delta=(now-this.lastTime)*.001
-  if(delta<1/96)return
+  // Respect displays at 100–240 Hz. A hard 96 Hz gate alternated between
+  // a skipped frame and a double step on fast panels.
+  if(delta<1/258)return
   let dt=Math.min(.075,delta)
+  if(this.dialog==='replay'){
+   this.lastTime=now
+   if(now-this.lastSend>350)this.network()
+   quietFlight()
+   this.reel.screen(dt)
+   return
+  }
   this.t+=dt;this.lastTime=now
   const f=this.flight
   for(let m of this.moments){m.pose();if(m.ended)this.moments.delete(m)}
@@ -756,19 +840,23 @@ export class Session{
    const input=this.controls(dt,now,delta)
    if(!this.hook('before',dt,input)){
    if(this.players.size>1||f.draft||f.slipstream>.01)f.formation(dt,this.players,this.id)
-   if(!f.ignoreSeat&&!f.dock&&!f.seat&&f.fly&&this.t>=this.nextSeatHint){
-    this.nextSeatHint=this.t+.047
-    this.rail=findRail(f,this.aimCam)
-    if(this.rail?.catchable&&input.forward<-.1&&f.brake>.17&&!input.up&&f.speed<(f.zone?4.5:1.21))tryPerch(this,this.rail)
-   }else if(!f.fly||f.seat||f.dock)this.rail=null
-   const steps=Math.ceil(dt/(1/100))
+   if(!f.ignoreSeat&&!f.dock&&!f.seat?.cling&&this.t>=this.nextSeatHint){
+    this.nextSeatHint=this.t+(f.fly?.047:.121)
+    const ceiling=ceilingTarget(f,this.aimCam)
+    const wall=climbTarget(f,this.aimCam)
+    this.rail=hanging(f)||f.bound?null:ceiling||(!f.fly||wall?.cling?.kind==='rope'||wall?.distance<.39?wall:findRail(f,this.aimCam,false,this.rail)||wall)
+    if(f.fly&&this.rail&&this.keys.has('KeyZ')&&!this.s.depart&&!input.up)tryPerch(this,this.rail)
+    else if(this.rail?.catchable&&input.forward<-.1&&f.brake>.17&&!input.up&&f.speed<(f.zone?4.5:1.21))tryPerch(this,this.rail)
+   }else if(f.seat?.cling||f.dock||f.ignoreSeat)this.rail=null
+   f.airTime=this.now()-dt*1000
+   const steps=Math.ceil(dt/(1/120))
    for(let i=0;i<steps;i++)f.stepPhysics(dt/steps,input,this.s)
    f.shoulders(dt)
-   if(!this.party.busy?.())this.hazards(dt)
+   if(!this.party.busy?.()&&!this.raid?.busy())this.hazards(dt)
    }
   }
   if(now-this.lastSend>=(this.players.size>1&&f.fly?30:47))this.network()
-  if(this.fitting){this.fitting.render(dt);return}
+  if(this.fitting){quietFlight();this.fitting.render(dt);return}
   f.hat=this.hat
   if(this.story)this.story.camera()
   else f.camera(this.cam,dt,prefs.cam===2&&this.darkroom.active()?{...prefs,cam:1}:prefs,this.t-this.lastPeck)
@@ -781,17 +869,19 @@ export class Session{
   this.updateActors(dt)
   this.world.update(this.t,dt,this.s,f.p,this.now())
   for(let m of this.moments)m.after()
-  const step=Math.floor(this.flight.step/Math.PI)
-  if(step!==this.lastFoot&&this.flight.walk&&!this.dialog)sfx('step',this.b,.47)
-  this.lastFoot=step
   this.effects.update(dt)
+  this.anemometer?.update(this,dt,prefs.quality)
   this.hook('frame',dt)
+  this.reel.record()
   this.overlay.scan(dt)
   const view=this.hook('view')
   if(view?.scene&&view.scene!==this.world.scene)this.renderer.render(view.scene,view.cam||this.cam)
-  else this.optic.draw(this.world.scene,view?.cam||this.cam)
+  else{
+   const focus=prefs.depth&&f.frontAngle!=null&&!view&&!this.story&&f.subject
+   this.optic.draw(this.world.scene,view?.cam||this.cam,focus?this.actor:null,f.fly?.661:1.034)
+  }
   this.hook('after',dt)
-  ambient(this.s.zone,this.s.zone===0&&this.s.music,this)
+  ambient(this.s.zone,this.s.zone===0&&this.s.music,this,dt,view?.cam)
  }
  destroy(){
   if(this.dead)return

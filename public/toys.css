@@ -1,0 +1,26 @@
+#hud.hasToy :is(.hotkeys,#guideLine){display:none}
+.beakTools{position:absolute;bottom:var(--pad,24px);left:50%;transform:translateX(-50%);border:1px solid #e8eccb42;background:linear-gradient(111deg,#183d36f2,#091f21f2);box-shadow:0 12px 21px #00101535,inset 0 2px 6px #fff5ca0c;padding:12px 19px 13px;border-radius:20px;min-width:305px;max-width:95vw;pointer-events:none}
+.beakTools header,.beakTools footer{display:flex;align-items:center;gap:7px;line-height:1.43;white-space:nowrap}
+.beakTools header{color:#ffcb6b;font-size:12px;letter-spacing:1.06px;text-transform:uppercase;font-weight:840}
+.beakTools header span,.beakTools footer span{font-size:11px;color:#bed3cb;letter-spacing:.03em;margin-left:auto}
+.beakTools footer{font-size:13px;font-weight:630;margin-top:8px;gap:6px}
+.beakTools footer span{padding-left:12px}
+.beakTools kbd{font-weight:780;padding:2px 6px;font-size:11px}
+.beakTools>div{height:6px;background:#041313;border-radius:6px;margin-top:11px;display:none}
+.beakTools.loading>div{display:block}
+.beakTools i{display:block;background:linear-gradient(90deg,#61dcb8,#ffce77);height:100%;border-radius:4px;transform-origin:left center}
+.dialog-toys .toyRule{font-size:15px;line-height:1.6;color:#e3ede8;margin:18px 0}
+.dialog-toys .toyRule.small{font-size:13px;color:#adcac3;margin-bottom:0}
+.toyDesk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.toyCard{display:flex;flex-direction:column;align-items:stretch;padding:19px;border-radius:18px;background:linear-gradient(135deg,#29524b7a,#0c2123ad);border:1px solid #a1ccbd30;position:relative}
+.toyCard header,.toyCard footer{display:flex;align-items:center;gap:8px}
+.toyCard header{font-size:11px;font-weight:815;color:#ffcb6b;letter-spacing:1.1px;text-transform:uppercase}
+.toyCard small{margin-left:auto;font-size:12px}
+.toyCard.done header{color:#7aebc4}
+.toyCard strong{font-size:21px;font-weight:830;letter-spacing:-.05em;line-height:1.3;margin:10px 0 5px}
+.toyCard p{font-size:14px;line-height:1.47;color:#d4e4de;margin:0 0 17px}
+.toyCard footer{margin-top:auto}
+.toyCard footer .btn{min-height:36px;font-size:12px;padding:8px 11px;text-align:center;flex:1}
+.toyCard footer .btn svg{width:16px;height:16px}
+.toyCard footer .btn+.btn{background:#193433;color:#edebd9;box-shadow:none;border:1px solid #accabe38}
+@media(max-width:730px){.toyDesk{grid-template-columns:1fr}.beakTools{bottom:4vh;transform:translateX(-50%) scale(.87);transform-origin:center bottom}}

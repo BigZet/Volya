@@ -233,9 +233,9 @@ export function darkroom(g){
    return true
  }
  function dismiss(id){if(id==='cameraRoll'){single='';confirm=false;purge()}}
- async function saveParty(image,label){
+ async function saveParty(image,label,position=null,subject=null){
    if(!image||image.type!=='image/jpeg'||image.size<20||image.size>10*1024*1024)return false
-   const msg={id:Date.now(),zone:g.s.zone,code:g.code,key:'',position:g.flight.p.toArray(),bird:g.b,name:g.players.get(g.id)?.name,label:String(label||'Фотоохота').slice(0,62),image}
+   const msg={id:Date.now(),zone:g.s.zone,code:g.code,key:'',position:position||g.flight.p.toArray(),bird:subject?.bird??g.b,name:subject?.name??g.players.get(g.id)?.name,label:String(label||'Фотоохота').slice(0,62),image}
    try{
     const n=await spool(store=>store.count())
     if(n>=max){toast('В альбоме уже 96 кадров. Освободите место на N.','book-image',4800);return false}

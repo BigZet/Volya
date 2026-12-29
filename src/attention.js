@@ -1,3 +1,5 @@
+import {exposure} from './weatherPose'
+import {projectedDetail} from './birdLod'
 import {clamp} from './shared'
 import {heights,wrap} from './flight'
 
@@ -5,9 +7,11 @@ import {heights,wrap} from './flight'
 // interrupts the current fixation. The camera always wins over this reflex.
 export function attend(g,p){
  const a=p.actor
+ projectedDetail(g,p,heights[a.b])
+ exposure(g,p)
  const local=p.id===g.id,f=g.flight
  const idle=local?!f.walk&&!f.fly:!(p.flags&3)
- if(!idle||g.story||g.players.size===1||a.b===5){a.regard=null;return}
+ if(!idle||g.story||g.players.size===1||a.b===5||a.duet||a.tricks?.busy||a.clamber?.weight>.05){a.regard=null;return}
  const heading=local?f.heading:a.obj.rotation.y
  const point=local?f.p:a.obj.position
  const height=heights[a.b]*.821

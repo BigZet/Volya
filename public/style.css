@@ -206,3 +206,33 @@ a.openFieldGuide{color:var(--gold,#ffce60);text-decoration:none;font-weight:750}
 a.openFieldGuide:hover{color:#ffe6ac}
 a.openFieldGuide:focus-visible{outline:2px solid #ffcf65;outline-offset:2px}
 .pause-actions a.openFieldGuide{gap:9px}
+
+/* Training volume picker, independent of journeys and online rooms. */
+.box.flightHalls{width:min(97vw,984px);padding:clamp(22px,3vw,37px);gap:clamp(19px,3.8vh,32px)}
+.flightGates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(11px,1.3vw,18px)}
+.flightGate{background:#ffffff07;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;overflow:hidden;text-align:left;border-radius:14px;border:1px solid var(--edge);gap:0;transition:border-color .15s,background .15s}
+.flightGate:hover,.flightGate:focus-visible{border-color:var(--accent);background:#ffcb4b0d}
+.hangarView{position:relative;width:100%;height:clamp(114px,20.2vh,178px);background:#416361 center / cover no-repeat;display:block;border-bottom:1px solid #fff1}
+.hangarView i{position:absolute;top:12px;left:12px;color:#fffef5;background:#0d2525ce;padding:4px 8px;border-radius:6px;backdrop-filter:blur(8px);font:600 11px/1.26 Unbounded,sans-serif;letter-spacing:.02em}
+.flightGateName{display:flex;align-items:center;margin:18px 17px 9px;justify-content:space-between;font:610 clamp(14px,1.58vw,18px)/1.31 Unbounded,sans-serif;letter-spacing:-.036em}
+.flightGateName svg{color:var(--accent);transition:transform .19s}
+.flightGate:hover .flightGateName svg{transform:translateX(3px)}
+.flightNote{margin:0 17px 21px;color:#bed3cf;font-size:clamp(13px,1.13vw,14px);line-height:1.55;font-weight:600;letter-spacing:-.01em}
+.selectPilot{display:flex;align-items:center;gap:14px}
+.flightTeam{display:flex;gap:5px}
+.flightTeam button{width:44px;height:44px;border-radius:50%;border:2px solid #fff1;transition:opacity .15s,border-color .15s}
+.flightTeam button:not([aria-pressed=true]){opacity:.71}
+.flightTeam button:hover,.flightTeam button:focus-visible,.flightTeam button[aria-pressed=true]{border-color:var(--accent);opacity:1}
+.flightTeam .face{width:36px;height:36px}
+.flightName{display:flex;gap:5px;font-weight:800;font-size:14px;align-items:center}
+.flightName button{padding:7px;opacity:.7}
+.flightAnalysis{margin-left:auto;justify-content:flex-end;gap:9px;color:var(--mint);font-size:14px;padding-block:10px}
+.flightAnalysis:hover,.flightName button:hover{opacity:1;color:var(--lemon)}
+@media(max-height:694px){.home .actions{gap:9px;margin-top:3.85vh}.home .actions:has([data-do=resume]) .btn{min-height:44px;padding-block:7px}.home:has([data-do=resume]) .logo{width:min(39vw,58vh)}}
+@media(max-width:850px){.flightNote,.flightGateName{margin-inline:13px}.selectPilot{gap:9px;flex-wrap:wrap}.flightTeam button{width:37px;height:37px}.flightTeam .face{width:30px;height:30px}.flightName{font-size:13px}.flightAnalysis{font-size:13px;gap:4px}}
+@media(max-height:580px){.box.flightHalls{padding:18px 23px;gap:15px}.flightHalls h2{font-size:23px}.flightGateName{margin-block:12px 6px}.flightNote{margin-bottom:13px;line-height:1.41}.hangarView{height:20vh}}
+@media(max-width:650px){.flightGates{grid-template-columns:1fr}.flightGate{display:grid;grid-template-columns:32% auto;grid-template-rows:auto 1fr}.hangarView{grid-row:span 2;min-height:99px;height:100%}.flightGateName{margin-block:12px 5px}.flightNote{margin-bottom:11px;font-size:12px}.flightAnalysis{margin:0}.flightName{margin-left:4px}.selectPilot{row-gap:2px}}
+
+.hview0{background-image:url(art/pavilion.webp)}
+.hview1{background-image:url(art/hangar.webp)}
+.hview2{background-image:url(art/tunnel.webp)}

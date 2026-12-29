@@ -406,4 +406,4 @@ function blocked(zone,a,q,all=false){
  }
  return false
 }
-module.exports={blocked,solids}
+module.exports={blocked,solids,roomWalls:postalSolids[0]}

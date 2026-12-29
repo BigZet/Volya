@@ -51,10 +51,18 @@ export function inList(rects,x,z){
  return false
 }
 export const wet=(x,z)=>inList(canals,x,z)
+// Tangent to the flat at the bottom, tightening towards the steel coping.
+// The render mesh, wheels and flight floor all use this exact profile.
+export const rampLift=u=>1.64*u*u*(.49+.51*u*u*u)
+export const rampSlope=(x,z)=>{
+ if(z>22.1&&z<36.9||z<16.9||z>42.1)return 0
+ const u=Math.min(1,Math.max(0,(Math.abs(x+31)-10.2)*.25))
+ return Math.sign(x+31)*.41*(.98*u+2.55*u**4)
+}
 export function skate(x,z){
  if(x< -45.2||x> -16.8||z<16.9||z>42.1)return 0
  if(z>22.1&&z<36.9)return WALK
- return WALK+1.64*Math.max(0,(Math.abs(x+31)-10.2)/4)**2
+ return WALK+rampLift(Math.max(0,(Math.abs(x+31)-10.2)/4))
 }
 export function heightAt(x,z){
  if(wet(x,z))return RIVER

@@ -1,4 +1,5 @@
 import {paintBird} from './pigment'
+import {outfitList,printOutfit} from './outfits'
 import {palette,eyewear,customPaint} from './paintUI'
 import * as T from 'three'
 import {Bird} from './birds'
@@ -15,7 +16,7 @@ export function clothes(g){
  const can=ok&&owned.includes(hat)
  const item=([name],i)=>{
   const active=i===hat,free=owned.includes(i)
-  const sprite='<i style="background-position:'+(i%6*20)+'% '+(Math.floor(i/6)*50)+'%"></i>'
+  const sprite=i>=18?'<i style="background:url(art/shelf-more.webp) '+(i%6*20)+'% '+(i>=24?100:0)+'% / 600% 200%"></i>':'<i style="background-position:'+(i%6*20)+'% '+(Math.floor(i/6)*50)+'%"></i>'
   return '<button class="hat'+(active?' selected':'')+(free?'':' locked')+'" title="'+name+'" aria-label="'+name+'" aria-pressed="'+active+'" data-do="hat'+i+'">'+(i?sprite:I('circle-slash',24))+(free?'':'<em>'+I('lock-keyhole',12)+'</em>')+'</button>'
  }
  const pick=(bird,i)=>{
@@ -23,13 +24,14 @@ export function clothes(g){
   return '<button class="bird'+(active?' selected':'')+(locked?' locked':'')+'" aria-pressed="'+active+'" data-do="bird'+i+'">'+face(i,'',active&&g.skinPick)+(locked?'<i>'+I('lock-keyhole')+'</i>':'')+'<strong>'+(locked?'Секрет':bird.name)+'</strong></button>'
  }
  const feature=ok?sub(b.icon,b.title)+'<p>'+b.skill+'</p>':sub('wrench','Секретный вид')+'<p>На верстаке остался чертёж удивительной птицы. Найдите и соберите три детали.</p>'
+ const poses=[['wave','hand','Помахать'],['flap','wind','Расправить крылья'],['preen','feather','Почистить перья'],['dance','music','Танцевать']].map(([key,icon,text])=>square('pose-'+key,icon,text)).join('')
  const view='<section class="spinBird" aria-label="Удерживайте мышь, чтобы вращать птицу">'+
  '<h1>'+(ok?b.name:'Неизвестная птица')+'<i>'+(ok?picked===0&&g.skinPick?'Ara ararauna':b.latin:'В мастерской')+'</i></h1>'+
- '<div class="spinTools">'+I('rotate-3d',19)+' Потяните, чтобы повернуть '+square('zoomStyle','plus','Приблизить')+square('farStyle','minus','Отдалить')+'</div></section>'
+ '<div class="poseTools"><div>'+poses+'<i></i>'+square('zoomStyle','plus','Приблизить')+square('farStyle','minus','Отдалить')+'<i></i><button class="printBird" data-do="portrait" title="Скачать портрет" '+(!ok?'disabled':'')+'>'+I('camera',19)+'<span>Портрет</span></button></div><small>'+I('rotate-3d',16)+' Потяните, чтобы повернуть</small></div></section>'
  const skins=picked===0||picked===5&&ok?'<div class="skins">'+[0,1].map(n=>'<button data-do="skin'+n+'" class="'+(n===g.skinPick?'active':'')+'">'+(picked===0?n?'Сине-жёлтый':'Красный':n?'Синий с рыжей грудкой':'Потёртый красный')+'</button>').join('')+'</div>':''
  return view+'<section class="dresser"><div class="wearTitle">'+sub('feather','Моя птица')+K('B')+'</div>'+
- '<div class="closetTabs"><button data-do="garb" class="'+(!g.styleTab?'picked':'')+'">Птица и наряд</button><button data-do="dye" class="'+(g.styleTab?'picked':'')+'">'+I('palette',16)+' Окрас</button></div>'+
- (g.styleTab?palette(g):'<div class="birds">'+birds.map(pick).join('')+'</div>'+skins+
+ '<div class="closetTabs"><button data-do="garb" class="'+(!g.styleTab?'picked':'')+'">'+I('shirt',17)+' Наряд</button><button data-do="dye" class="'+(g.styleTab===1?'picked':'')+'">'+I('palette',16)+' Окрас</button><button data-do="outfits" class="'+(g.styleTab===2?'picked':'')+'">'+I('images',16)+' Образы</button></div>'+
+ (g.styleTab===2?outfitList(g):g.styleTab===1?palette(g):'<div class="birds">'+birds.map(pick).join('')+'</div>'+skins+
  '<div class="wearHelp" style="--tint:'+b.color+'">'+feature+'</div>'+
  '<div class="wearTitle"><b>Шляпы</b><span>'+(owned.length-1)+' / '+(hats.length-1)+'</span></div>'+
  '<div class="hats">'+hats.map(item).join('')+'</div>'+
@@ -85,7 +87,7 @@ export class Fitting{
   }
   wear(this.actor,g.hatPick)
   paintBird(this.actor,g.artPick)
-  if(g.styleTab)customPaint(g)
+  if(g.styleTab===1)customPaint(g)
   const r=slot.getBoundingClientRect()
   if(r.width<2||r.height<2)return
   const smooth=(x,y,k)=>T.MathUtils.damp(x,y,k,dt)
@@ -105,8 +107,10 @@ export class Fitting{
   cam.position.set(target.x,height+d*zz,target.z+d*yy)
   cam.lookAt(target.x,height,target.z)
   this.actor.update(g.t,dt,false,false,false,.016)
+  this.actor.hat?.userData.tick?.(dt,false,true)
   const renderer=g.renderer,exposure=renderer.toneMappingExposure
   renderer.toneMappingExposure=1.061
+  if(this.print)printOutfit(this)
   renderer.render(this.scene,this.cam)
   renderer.toneMappingExposure=exposure
  }

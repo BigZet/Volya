@@ -44,7 +44,7 @@ test('Birds have headroom, stay above water and roads, and start outside updraft
   }
   if(zone!==1)continue
   assert.ok(y>=heightAt(x,z),id)
-  if(wet(x,z))assert.equal(y,({пирс:2.26,корабль:3.65})[id],id)
+  if(wet(x,z))assert.equal(y,({пирс:2.26,корабль:3.65,бриг:3.66,чайки:3.8,тюлень:1.48,невод:30.1,балет:24.031})[id],id)
   else assert.ok(y>ROAD,id)
   for(const [u,v,w,r=3.26,h=9.55] of vortex){
    assert.ok(Math.hypot(x-u,z-w)>=r||Math.abs(y-v)>h+.45,id)

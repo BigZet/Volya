@@ -4,7 +4,7 @@ const {allowed,offsetFor,entryRadius}=require('./wingRules')
 // campaign save or player profile, and all flight movement stays client-side.
 module.exports=api=>{
  const {say,all,send,progress}=api
- const air=(r,p)=>!!(p&&(p.flags&1)&&!p.grabbed&&!r.s.depart&&r.s.zone>0&&
+ const air=(r,p)=>!!(p&&(p.flags&1)&&!p.grabbed&&!api.tow?.busy(r,p)&&!r.s.depart&&r.s.zone>0&&
   !api.rides.busy(r,p)&&!api.party.busy(r,p)&&!api.town.busy(r,p)&&!api.pitch?.busy?.(r,p))
  const publish=r=>{
   const lines=Object.entries(r.wings).map(([id,w])=>[id,w.pilot,w.slot,Math.min(12,Math.floor(w.time)),!!w.won])

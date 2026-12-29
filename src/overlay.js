@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {V} from './geo'
+import {windGauge} from './windSight'
 import {clamp,sites,hint,zoneNames,pairIds,birds,available,partIds,beadColors,beadIcons,rings,isCage} from './shared'
 import {$,I,K,face,square,toast,prefs,safe,mmss} from './ui'
 import {heights} from './flight'
@@ -92,6 +93,8 @@ export class Overlay{
   q.applyMatrix4(cam.projectionMatrix)
   let sx=q.x,sy=-q.y,off=Math.abs(sx)>.893||Math.abs(sy)>.764||behind
   if(off&&!far)return
+  // Do not pin the cage exit over the bird's back as it flies through.
+  if(id==='outside'&&!off&&g.flight.subject&&Math.abs(sx)<.153&&sy>-.084&&sy<.825)return
   const el=record.el
   let dir=0
   if(off){
@@ -100,7 +103,12 @@ export class Overlay{
    let scale=Math.min(.901/(Math.abs(sx)||.0001),.695/(Math.abs(sy)||.0001))
    sx*=scale;sy*=scale
   }
-  const px=(1+sx)*g.width*.5,py=(1+sy)*g.height*.5
+  let px=(1+sx)*g.width*.5,py=(1+sy)*g.height*.5
+  if(!this.goal.hidden&&px<this.goalX&&py<this.goalY){
+   if(!off&&!far)return
+   if(px/this.goalX>py/this.goalY&&this.goalX<g.width*.53)px=this.goalX+.5
+   else py=this.goalY+.5
+  }
   if(!off&&kind==='tag'&&!far){
     if(this.occupied.some(([x,y])=>Math.abs(px-x)<104&&Math.abs(py-y)<45))return
     this.occupied.push([px,py])
@@ -140,6 +148,7 @@ export class Overlay{
   }
   if(s.zone===1&&s.beacon&&s.vanes.every(Boolean)){title='Через перевал  ·  '+s.rings+'/'+rings.length;subline='Пролетайте сквозь кольца по очереди.'}
   if(!s.zone&&(s.open?!f.caged:s.held<=now))[title,subline,ids]=g.escape?.hint?.()||[title,subline,ids]
+  if(!s.zone&&!s.open&&!s.seen&&!s.solved&&!s.held&&g.t>3.1&&g.t<15.5){subline='Слева зашифрована мелодия. А справа можно выбить замок с качелей.'}
   let priority=g.hook('objective')
   if(priority)[title,subline,ids]=priority
   if(g.track?.length&&!(!s.zone&&s.held>now&&!s.open)){
@@ -161,8 +170,15 @@ export class Overlay{
    $('.chapter').innerHTML=I(icons[s.zone],15)+'Глава '+(s.zone+1)+'<i></i>'+(!s.zone&&!s.open?'Клетка':zoneNames[s.zone])+(!pointer?K('J'):'')
    $('.current').textContent=title;$('.taskinfo').textContent=subline
   }
+  if(this.goalBounds!==goalKey||g.width!==this.goalWidth){
+   this.goalBounds=goalKey;this.goalWidth=g.width
+   this.goalX=this.goal.offsetLeft+this.goal.offsetWidth+29
+   this.goalY=this.goal.offsetTop+this.goal.offsetHeight+27
+  }
   for(let p of this.anchors.values())p.live=false
+  this.root.classList.toggle('gripping',!!f.seat?.cling)
   if(this.chase!==f.subject){this.chase=f.subject;this.root.classList.toggle('chase',!!this.chase)}
+  this.root.classList.toggle('rear',!!f.subject&&f.frontAngle==null)
   if(this.centre.hidden!==(prefs.cam===2))this.centre.hidden=prefs.cam===2
   this.occupied=[]
   let best=999,focus=null
@@ -209,8 +225,8 @@ export class Overlay{
    if(d<.24)continue
    this.pin('p'+player.id,pos.toArray(),'feather',player.name+(sense?' · '+metres(d):''),'person',sense)
   }
-  if(g.rail&&!s.depart&&!f.seat&&!f.dock&&!g.dialog&&!g.story&&!g.mount&&!g.focus)
-    this.pin('perch',g.rail.q.toArray(),'arrow-up','Z  ·  '+g.rail.label,'landing')
+  if(g.rail&&!s.depart&&!f.seat?.cling&&!f.dock&&!g.dialog&&!g.story&&!g.mount&&(!g.focus||g.rail.ceiling||g.rail.cling&&f.p.distanceTo(g.rail.q)<.371))
+    this.pin('perch',(g.rail.hint||g.rail.q).toArray(),g.rail.cling?'grip-vertical':'arrow-up','Z  ·  '+(g.rail.cling?'Зацепиться':g.rail.label+'  ·  '+metres(g.rail.distance)),'landing')
   for(let [id,p] of g.marks)if(p.until>g.t)this.pin('m'+id,p.pos,'map-pin',p.name,'marked',true)
   else g.marks.delete(id)
   g.hook('scan',this,sense)
@@ -263,18 +279,32 @@ export class Overlay{
     }
   }
   const weather=$('#weather')
-  const wingMode=f.updraft?'Восходящий поток':f.draft?'В строю с '+safe(f.leader):f.brake>.49?'Торможение':f.flare>.64?'Посадка':f.tuck>.38?'Пикирование':f.fast?'Разгон':f.glide>.62?'Планирование':'Взмах'
-  const msg=f.fly&&s.zone?wingMode+'  ·  '+Math.round(f.p.y)+' м  ·  '+Math.round(f.v.length()*3.6)+' км/ч':f.updraft?'Тёплый поток':f.fly&&f.draft?wingMode:''
-  if(msg!==this.msg){this.msg=msg;weather.innerHTML=msg?I(f.updraft?'chevrons-up':'wind',17)+msg:''}
+  const wingMode=f.surf?'По воде · '+Math.floor(f.surfDistance)+' м':f.updraft?'Восходящий поток':f.draft?'В строю с '+safe(f.leader):f.brake>.49?'Торможение':f.dock?'Заход на посадку':f.pullout>.035?(f.v.y>.46?'Горка':'Выход из пике'):f.skim>.34?'Бреющий полёт':f.flare>.64?'Посадка':f.tuck>.38?'Пикирование':f.fast?'Разгон':f.glide>.62?'Планирование':'Взмах'
+  const msg=f.surf?wingMode+'  ·  '+Math.round(f.v.length()*3.6)+' км/ч':f.fly&&s.zone?wingMode+'  ·  '+Math.round(f.p.y)+' м  ·  '+Math.round(f.v.length()*3.6)+' км/ч':f.updraft?'Тёплый поток':f.fly&&f.draft?wingMode:''
+  const inspect=f.fly&&s.zone&&g.sense&&!g.dialog
+  if(inspect){
+   if(!this.sheet||g.t>this.nextBreeze){
+    this.nextBreeze=g.t+.098
+    weather.innerHTML=windGauge(f)
+   }
+  }else if(msg!==this.msg||this.sheet)weather.innerHTML=msg?I(f.updraft?'chevrons-up':'wind',17)+msg:''
+  this.msg=msg
+  this.sheet=inspect
   if(performance.now()>this.expire)this.caption.classList.remove('show')
   let tip=''
   this.age+=dt
   if(!pointer&&!g.looked&&!g.locked&&!g.dialog&&this.age<16)tip=I('mouse',16)+' Нажмите на игру для обзора мышью'
   else if(!s.zone&&!g.didFly&&!g.dialog)tip=K('WASD')+' Ходить '+K('Пробел')+' Взлететь '+K('X')+' Сесть'
+  else if(inspect)tip=''
   else if(g.sense)tip='Наведитесь на предмет и нажмите '+K('E')
   else if(!pointer&&s.zone===1&&this.age<12)tip=K('Shift')+' Разгон '+K('Пробел')+' Взмах '+K('S')+' Тормоз '+K('X')+' Ниже'
   if(!pointer&&!g.dialog&&!g.sense&&g.wing?.tip())tip=g.wing.tip()
+  if(!pointer&&!g.dialog&&!g.sense&&f.diveLoad>.45&&f.zone&&!g.learnedDive)tip='Отпустите '+K('X')+' и посмотрите вверх, чтобы набрать высоту'
+  if(s.zone&&f.fly&&!f.surf&&!g.learnedSurf&&!g.dialog&&!g.sense&&!g.focus&&f.p.y-g.world.waterLevel<3.36&&f.speed>4.1&&g.world.waterAt?.(f.p.x,f.p.z))tip=K('W')+' + '+K('X')+' Скользить по воде'
+  if(f.surf>1)g.learnedSurf=true
+  if(f.pullout>.04&&f.v.y>1.3)g.learnedDive=true
   if(!pointer&&g.focus&&this.chase)tip=''
+  if(!pointer&&!g.dialog&&!g.sense&&f.seat?.cling)tip=K('W S')+' Лезть '+K('A D')+' Вбок '+K('X')+' Отпустить '+K('Пробел')+' Оттолкнуться'
   if(tip!==this.tip){this.tip=tip;this.small.innerHTML=tip}
  }
  destroy(){this.root.replaceChildren();this.anchors.clear()}

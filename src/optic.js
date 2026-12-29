@@ -10,6 +10,8 @@ uniform highp sampler2D sceneDepth;
 uniform vec4 cameraLens;
 uniform vec2 pixel;
 uniform float shade, clarity;
+uniform vec2 portrait;
+uniform sampler2D farField;
 
 float linearZ(vec2 p){
  return cameraLens.x/(cameraLens.y-texture2D(sceneDepth,p).r);
@@ -64,6 +66,15 @@ void main(){
    vec3 avg=(texture2D(lightMapRGB,uv+vec2(pixel.x,0.)).rgb+texture2D(lightMapRGB,uv-vec2(pixel.x,0.)).rgb+texture2D(lightMapRGB,uv+vec2(0.,pixel.y)).rgb+texture2D(lightMapRGB,uv-vec2(0.,pixel.y)).rgb)*.25;
    vec3 bound=.13*min(source,vec3(1.));
    color+=clamp(clarity*(source-avg),-bound,bound);
+   if(portrait.y>.001){
+     float coc=1.-portrait.x/max(.01,-p.z);
+     float blur=smoothstep(.0,.56,coc);
+     if(blur>.001){
+       vec4 defocus=texture2D(farField,uv);
+       float valid=smoothstep(.025,.25,defocus.a);
+       color=mix(color,defocus.rgb/max(.001,defocus.a),valid*blur*portrait.y);
+     }
+   }
    gl_FragColor=vec4(max(vec3(0.),color),1.);
    #include <tonemapping_fragment>
  }else {
@@ -74,6 +85,38 @@ void main(){
 const vertex=`
 varying vec2 screenUV;
 void main(){screenUV=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`
+// Normalized convolution, with the subject excluded before filtering.
+// A feather tip never lends its colour to the background on either side.
+// This works on the existing colour and depth buffers, without another
+// view of the world or a second animation/skinning pass.
+const portraitBlur=`
+ varying vec2 screenUV;
+ uniform sampler2D field;
+ uniform highp sampler2D sceneDepth;
+ uniform vec4 cameraLens;
+ uniform vec2 portrait;
+ uniform vec2 stepDir;
+ uniform bool collect;
+ vec4 pick(vec2 uv){
+  vec4 raw=texture2D(field,uv);
+  if(!collect)return raw;
+  float z=cameraLens.x/(cameraLens.y-texture2D(sceneDepth,uv).r);
+  float mask=smoothstep(portrait.x,portrait.x+.236,z);
+  return vec4(min(vec3(3.35),raw.rgb)*mask,mask);
+ }
+ void main(){
+  vec2 uv=screenUV;
+  vec4 sum=pick(uv)*.1814;
+  for(int i=1;i<=5;i++){
+    float s=float(i);
+    vec2 shift=stepDir*s;
+    float w=.1814*exp(-.0953*s*s);
+    sum+=w*(pick(uv-shift)+pick(uv+shift));
+  }
+  gl_FragColor=sum;
+ }
+`
+const gaze=new T.Vector3()
 export class Optic {
  constructor(r){
   this.r=r
@@ -89,7 +132,7 @@ export class Optic {
    magFilter:T.LinearFilter,minFilter:T.LinearFilter,type:T.HalfFloatType,samples:this.samples
   })
   rt.texture.name='Scene radiance'
-  const u=this.u={lightMapRGB:{value:rt.texture},sceneDepth:{value:rt.depthTexture},cameraLens:{value:new T.Vector4()},pixel:{value:new T.Vector2()},shade:{value:.966},clarity:{value:.248}}
+  const u=this.u={lightMapRGB:{value:rt.texture},sceneDepth:{value:rt.depthTexture},cameraLens:{value:new T.Vector4()},pixel:{value:new T.Vector2()},shade:{value:.966},clarity:{value:.248},portrait:{value:new T.Vector2()},farField:{value:null}}
   this.mat=new T.ShaderMaterial({uniforms:u,vertexShader:vertex,fragmentShader:fragment,depthTest:false,depthWrite:false})
   this.geo=new T.BufferGeometry()
   this.geo.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3))
@@ -99,6 +142,7 @@ export class Optic {
   this.lens=new T.OrthographicCamera(-1,1,1,-1,.01,3)
  }
  tune(quality){
+  this.quality=quality
   this.enabled=this.supported&&quality>0
   if(!this.enabled){this.dispose();return}
   if(!this.rt)this.create()
@@ -107,7 +151,46 @@ export class Optic {
   this.rt.setSize(v.x,v.y)
   this.u.pixel.value.set(1/v.x,1/v.y)
  }
- draw(scene,cam){
+ aperture(){
+  if(this.blur)return
+  const fx={depthBuffer:false,stencilBuffer:false,type:T.HalfFloatType}
+  this.passA=new T.WebGLRenderTarget(1,1,fx)
+  this.passB=new T.WebGLRenderTarget(1,1,fx)
+  this.passA.texture.name='Feather mask'
+  this.passB.texture.name='Portrait far field'
+  this.blur=new T.ShaderMaterial({uniforms:{field:{value:null},sceneDepth:this.u.sceneDepth,cameraLens:this.u.cameraLens,
+    portrait:this.u.portrait,stepDir:{value:new T.Vector2()},collect:{value:true}},
+    vertexShader:vertex,fragmentShader:portraitBlur,depthTest:false,depthWrite:false,toneMapped:false})
+  this.u.farField.value=this.passB.texture
+ }
+ portrait(cam,bird,power=1){
+  const u=this.u,r=this.r
+  if(!bird?.obj?.visible||power<.01){u.portrait.value.set(0,0);return}
+  this.aperture()
+  const profile=this.quality===2?2:2.5
+  const w=Math.ceil(this.size.x/profile),h=Math.ceil(this.size.y/profile)
+  this.passA.setSize(w,h);this.passB.setSize(w,h)
+  const head=bird.head??bird.obj
+  head.getWorldPosition(gaze)
+  const focus=Math.max(.083,-gaze.applyMatrix4(cam.matrixWorldInverse).z)
+  bird.obj.getWorldPosition(gaze)
+  const root=Math.max(.083,-gaze.applyMatrix4(cam.matrixWorldInverse).z)
+  const plane=Math.max(focus,root)+Math.min(.26,.114+.14*root)
+  const lens=Math.min(1.47,Math.max(.66,.895/Math.sqrt(focus)))
+  const radius=Math.min(3.4,Math.max(.96,lens*power*this.size.y*.00181))
+  u.portrait.value.set(plane,Math.min(.993,.775+power*.198))
+  const v=this.blur.uniforms
+  this.tri.material=this.blur
+  try{
+   v.collect.value=true;v.field.value=this.rt.texture
+   v.stepDir.value.set(radius/this.size.x,0)
+   r.setRenderTarget(this.passA);r.render(this.pic,this.lens)
+   v.collect.value=false;v.field.value=this.passA.texture
+   v.stepDir.value.set(0,radius/this.size.y)
+   r.setRenderTarget(this.passB);r.render(this.pic,this.lens)
+  }finally{this.tri.material=this.mat;r.setRenderTarget(null)}
+ }
+ draw(scene,cam,bird=null,power=1){
   const r=this.r
   if(!this.enabled||!cam.isPerspectiveCamera)return r.render(scene,cam)
   this.u.cameraLens.value.set(cam.near*cam.far/(cam.far-cam.near),cam.far/(cam.far-cam.near),1/cam.projectionMatrix.elements[0],1/cam.projectionMatrix.elements[5])
@@ -118,9 +201,12 @@ export class Optic {
   r.setRenderTarget(this.rt)
   try{r.render(scene,cam)}
   finally{if(fog?.isFogExp2)fog.density=density;r.setRenderTarget(null)}
+  this.portrait(cam,bird,power)
   r.render(this.pic,this.lens)
  }
  dispose(){
+  this.passA?.dispose();this.passB?.dispose();this.blur?.dispose()
+  this.passA=this.passB=this.blur=null
   this.rt?.dispose()
   this.geo?.dispose()
   this.mat?.dispose()

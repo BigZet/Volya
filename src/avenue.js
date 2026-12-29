@@ -3,45 +3,28 @@ import {clone as cloneRig} from 'three/addons/utils/SkeletonUtils.js'
 import {group,V,C,box,oval,cyl,ring,rod,pipe,rng,mat,mesh,grid,ao,pack,PI,TAU,textured,canvasTex,tex} from './geo'
 import {sidewalks} from './nevaRoutes'
 import {loadCharacter} from './worldActors'
-import {wrap,toward} from './flight'
+import {wrap} from './flight'
+import {armReach,crouch,pivot,shoeMap,treads} from './avenueRig'
+import {promenade} from './avenuePaths'
+import {watchers,walkClock,attendFlock} from './avenueFocus'
 const {sin,cos,atan2,hypot,min,max,abs,sqrt,pow}=Math
-function route(id){
- const line=sidewalks[id],r=rng(129819+id*167),speed=1.121+r()*.639
- const lengths=line.map(([x,z],j)=>!j?0:hypot(x-line[j-1][0],z-line[j-1][1]))
- const len=lengths.reduce((a,b)=>a+b,0),delay=1.13+r()*3.692
- const half=len/speed+delay
- const dev=half*2*r()
- return now=>{
-  const t=(now*.001+dev)%(2*half),from=t>half,u=t%half
-  const run=min(len,u*speed)
-  const rest=max(0,u-len/speed)
-  let d=from?len-run:run,j=1
-  while(j<lengths.length-1&&d>lengths[j])d-=lengths[j++]
-  const a=line[j-1],b=line[j],x=b[0]-a[0],z=b[1]-a[1],m=d/lengths[j]
-  const turn=min(1,max(0,(rest-delay+.895)/.86))
-  let yaw=atan2(x,z)+(from?PI:0)+(3*turn*turn-2*turn**3)*PI
-  return {x:a[0]+m*x,z:a[1]+m*z,yaw,phase:run*TAU/1.421,stride:min(1,max(0,(len-run)*2.75),run*2.75),rest,turn}
- }
-}
-
-// The pavement paths above are also used by the city camera. Only the
-// presentation of the characters changes below. All distances are in metres.
+// The pavement paths and the stride calibration are both in metres.
 const caps=[0x2c3b48,0x593336,0x6c6f61,0x3e4d42,0x9d875f,0x20282d,0x475669]
 const colors=[0xa4573d,0x234252,0x91a070,0x394253,0xb89263,0x455242,0x873c48,0x555253,0x377d96,0x40514a,0xb2a48f,0x762d2c,0x3b5776]
 const profiles={
- local:{name:'local',height:1.78,period:1.486,idle:.03,eye:1.62,
+ local:{name:'local',height:1.78,period:1.414,idle:.03,eye:1.62,
   ground:[24,24,26,26,27,26,25,24,23,22,22,22,24,30,21,15,14,13,14,13,14,14,15,15,17,16,17,17,18,17,18,18,20,19,20,19,20,20,23,27,21,19,18,18,19,20,21,20],
   lift:[6,7,8,8,9,9,9,10,11,12,14,16,19,22,23,17,12,9,7,4,3,2,1,1,1,1,2,3,5,7,9,11,14,17,21,23,27,30,33,30,21,16,13,10,8,7,6,6],
   bias:[0,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,1,1,0,1,1,1,1,1,0,1,1,1,0,1,1,1,0,1,2,1,0,0,0,2,4,2,2,1,1,0,1,0]},
- student:{name:'student',height:1.65,period:1.342,idle:.032,eye:1.454,
+ student:{name:'student',height:1.65,period:1.298,idle:.032,eye:1.454,
   ground:[27,27,29,29,30,29,29,28,28,28,29,31,35,36,19,14,12,11,12,12,13,13,14,15,16,16,17,16,17,16,17,17,18,18,18,17,18,18,22,32,27,26,25,25,26,25,26,24],
   lift:[6,7,8,8,9,9,9,9,10,11,13,16,21,27,23,18,13,10,8,6,5,4,3,3,2,3,4,5,6,7,10,11,13,16,19,21,25,27,30,30,20,15,11,9,7,6,5,5],
   bias:[0,0,0,0,0,1,2,1,0,0,1,3,5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,1,4,2,1,0,0,0,0,0]},
- studio:{name:'studio',height:1.7,period:1.408,idle:.038,eye:1.552,
+ studio:{name:'studio',height:1.7,period:1.402,idle:.038,eye:1.552,
   ground:[25,25,26,27,27,26,25,23,23,22,22,22,25,32,27,22,21,19,20,20,20,20,21,21,22,21,23,22,23,22,23,23,24,24,24,24,26,27,33,31,25,23,22,22,23,22,23,21],
   lift:[5,6,7,8,8,8,7,8,9,10,12,14,17,21,22,17,13,9,7,5,3,2,2,1,1,1,3,3,5,7,9,11,13,16,19,23,26,28,32,25,18,14,11,9,7,5,5,4],
   bias:[0,0,1,0,1,0,1,1,1,1,1,1,1,1,0,0,0,1,1,0,1,1,0,0,1,1,0,1,0,1,1,1,1,1,1,1,0,0,-1,4,3,2,2,1,0,1,0,1]},
- sailor:{name:'sailor',height:1.76,period:1.367,idle:.013,eye:1.595,
+ sailor:{name:'sailor',height:1.76,period:1.302,idle:.013,eye:1.595,
   ground:[18,18,20,20,21,19,18,16,15,12,11,7,5,4,6,10,10,9,9,9,9,9,9,9,10,10,11,10,11,11,11,11,12,10,11,8,7,3,3,8,17,15,14,14,15,15,16,15],
   lift:[5,5,6,7,8,7,7,8,9,9,11,13,16,18,21,22,19,14,10,6,4,3,1,1,1,2,3,3,5,7,9,10,12,14,18,21,24,27,30,31,31,25,20,14,10,7,4,4],
   bias:[1,1,1,1,1,1,1,1,0,1,0,0,0,0,0,0,5,6,6,3,2,1,1,1,1,1,1,1,1,0,1,0,0,1,0,0,0,0,0,0,2,7,11,9,7,4,2,1]}
@@ -300,7 +283,9 @@ function sample(source,clips,profile){
   point.set(0,profile.idle-sole[k],0).applyMatrix4(transform).sub(V().applyMatrix4(transform))
   rest[names.indexOf(name)][0].add(point)
  }
- const shared={geos,motion,rest,names}
+ names.forEach((name,i)=>bones[name].position.copy(rest[i][0]))
+ actor.updateMatrixWorld(true)
+ const shared={geos,motion,rest,names,shoes:shoeMap(bones)}
  rigs.set(source,shared)
  mixer.stopAllAction();mixer.uncacheRoot(actor)
  for(let o of surfaces)o.skeleton.dispose()
@@ -560,7 +545,7 @@ function look(p,actor,bones,i,r){
   const lens=socket('Head',0,1.559,.115)
   glasses(lens,.971);pack(lens)
  }
- if(profile!==profiles.sailor&&(i%4===0||profile===profiles.studio&&i%2===0)){
+ if(!p.platform&&profile!==profiles.sailor&&(i%4===0||profile===profiles.studio&&i%2===0)){
   const [x,y,z,lift,dz]=wrists[profile.name]
   const hand=socket('RightHand',x-.021,y-lift,z+dz)
   p.skin.material.userData.loadGrip.set(x,y,z,1)
@@ -588,6 +573,54 @@ function offset(p,joint,x,y,z){
  wrist.copy(inverse).multiply(ex).multiply(inverse.invert())
  b.quaternion.premultiply(wrist)
 }
+function response(p,q){
+ const top=p.profile.eye*p.height
+ const duck=q.duck||0,hi=q.invite||0
+ if(duck>.002){
+  crouch(p,.207*duck)
+  offset(p,'Spine01',.431*duck,-q.side*.151*duck,-q.side*.181*duck)
+  offset(p,'neck',-.142*duck,q.side*.091*duck,0)
+  offset(p,'Head',.186*duck,0,.037*duck)
+  armReach(p,0,.171,top-.226*duck,.288,q.shield)
+  if(!p.bag)offset(p,'RightArm',.178*duck,.061*duck,-.277*duck)
+ }
+ if(hi>.001){
+  const t=q.clock,nod=sin(9.144*t)
+  switch(q.gesture){
+   case 0:
+    armReach(p,0,.341+.105*sin(10.43*t),top+.022+.025*nod,.221,hi)
+    offset(p,'Head',.054*hi*nod,0,.073*hi)
+    break
+   case 1:
+    offset(p,'Head',(.105+.091*nod)*hi,0,-.071*hi)
+    offset(p,'Spine01',.121*hi,0,0)
+    armReach(p,0,.059,top-.272,.247,hi)
+    break
+   case 2:
+    offset(p,'Spine01',.179*hi,-.137*hi,.062*hi)
+    armReach(p,0,.147,top-.449+.039*nod,.517,hi)
+    offset(p,'LeftHand',-.289*hi,.695*hi,.073*hi)
+    offset(p,'Head',-.059*hi,0,.124*hi)
+    break
+   case 3:
+    armReach(p,0,.144,top+.035-.027*nod,.164,hi)
+    offset(p,'Head',.093*hi,0,.035*hi)
+    break
+  }
+ }
+}
+function swingBag(p,q,time,stride,dt){
+ const target=-.106*sin(TAU*time+.29)*stride+.044*(q.accel||0)+.157*(q.duck||0)
+ if(!p.bagClock||dt>.21){p.bagClock=true;p.swing=target;p.spin=0}
+ // Exact damped pendulum step; the bag trails the hand on a stop or
+ // a half turn instead of snapping to a new phase with the walk cycle.
+ const damp=3.879,rate=6.38,angle=rate*dt,decay=Math.exp(-damp*dt)
+ const x=p.swing-target,v=p.spin,k=(v+damp*x)/rate
+ p.swing=target+decay*(x*cos(angle)+k*sin(angle))
+ p.spin=decay*(v*cos(angle)-(x*rate+damp*k)*sin(angle))
+ p.bag.rotateX(p.swing)
+ p.bag.rotateZ(-.35*(q.bank||0)+.065*(q.duck||0))
+}
 function step(p,q,t,near,notice,k,y,dt){
  const {motion,rest,names,geos}=p.rig
  const {bones,profile,root,width,height}=p
@@ -611,17 +644,21 @@ function step(p,q,t,near,notice,k,y,dt){
  const rise=.004*heightAt(lift)+.00675*(1-2*stride)*heightAt(bias)
  p.actor.position.y=.003-contact*stride-profile.idle*(1-stride)+rise*stride*(1-stride)
  blink(p.skin.material,t,near)
- const damping=1-Math.exp(-min(.125,dt)*6.7)
+ const damping=1-Math.exp(-min(.125,dt)*(q.duck>.043?11.8:6.7))
  const lookAway=(.05+.19*(1-stride))*sin(t*.792+p.i*2.137)
  const glance=.045*sin(t*1.171+p.i*.327)*smooth((sin(t*.53+p.i)+.12)*5)
- p.turn+=damping*((notice?k*.698+glance:lookAway)-p.turn)
- p.hi+=damping*((notice?-.383*max(-.95,min(.96,y-root.position.y-profile.eye*height)):0)-p.hi)
- p.greet+=damping*((!p.shop&&notice&&q.rest>.27?1:0)-p.greet)
+ const view=notice?(q.glance??k*.754)+glance:lookAway+(q.look||0)
+ p.turn+=damping*(view-p.turn)
+ const tilt=q.elevation??-.383*max(-.95,min(.96,y-root.position.y-profile.eye*height))
+ p.hi+=damping*((notice?tilt:0)-p.hi)
+ p.greet+=damping*((p.platform&&notice&&q.rest>.27?1:0)-p.greet)
  root.getWorldQuaternion(body)
  if(near){
-  const roll=.016*sin(t*.87+p.i)
-  offset(p,'neck',p.hi*.311,p.turn*.285,roll*.35)
-  offset(p,'Head',p.hi*.689,p.turn*.715,roll*.65)
+  const bank=q.bank||0,roll=.016*sin(t*.87+p.i)-.661*bank
+  const shoulder=p.shop?.073:.263
+  offset(p,'Spine01',.057*p.hi+.022*(q.accel||0),shoulder*p.turn,bank)
+  offset(p,'neck',p.hi*.285,p.turn*.237,roll*.35)
+  offset(p,'Head',p.hi*.658,p.turn*(.763-shoulder),roll*.65)
   if(stride<.991){
    const hold=1-stride
    const breath=(.0074*sin(t*2.1+p.i)+.0021*sin(t*2.327+p.i))*hold
@@ -629,19 +666,21 @@ function step(p,q,t,near,notice,k,y,dt){
    offset(p,'Spine01',.003*hold+breath,.011*hold*sin(t*.631+p.i),rock)
    offset(p,'LeftForeArm',-.037*hold+2*breath,.012*hold*sin(t*1.733+p.i),rock*.67)
    offset(p,'RightForeArm',-.027*hold+1.45*breath,0,-rock*.44)
-   if(q.turn>0&&q.turn<1){
-    // The body still follows the pavement route. During a half-turn the
-    // feet exchange their weight, taking three short steps in place.
-    const step=q.turn*3
-    for(let k=0;k<2;k++){
-     const side=k?'Right':'Left',sign=k?-1:1
-     const pulse=max(0,sign*sin(PI*step))
-     const lift=pulse*pulse
-     const sweep=sign*.091*sin(TAU*step)*sin(PI*q.turn)
-     offset(p,side+'UpLeg',-.182*lift+sweep*.42,.061*lift,.035*lift*sign)
-     offset(p,side+'Leg',.366*lift,0,0)
-     offset(p,side+'Foot',-.184*lift-sweep*.42,.219*lift-.057*sweep,-.035*lift*sign)
-    }
+  }
+  if(q.steps){
+   offset(p,'Spine01',q.lean,0,0)
+   offset(p,'Head',-q.lean*.523,0,0)
+   treads(p,q.steps)
+   const catchRail=smooth((.537-abs(q.rail))/.263)
+   if(catchRail>.001)armReach(p,0,q.arm||.467,Math.min(1.075,4.876-q.y),q.rail,catchRail)
+  }else if(q.turn>0&&q.turn<1)pivot(p,q.turn,q.turnBy)
+  if(q.indoor){
+   const sway=q.sway||0
+   offset(p,'Spine01',sway*.052,0,.012*sway)
+   offset(p,'Head',-sway*.031,0,-.008*sway)
+   if(q.hold>.001){
+    if(q.strap)armReach(p,0,...q.strap,q.hold)
+    else armReach(p,0,.353,1.492,.248+.032*sway,q.hold)
    }
   }
   if(p.greet>.007){
@@ -649,12 +688,13 @@ function step(p,q,t,near,notice,k,y,dt){
    offset(p,'LeftArm',-.854*s,.117*s,.682*s)
    offset(p,'LeftForeArm',-1.16*s,.054*s,v)
   }
+  response(p,q)
   for(let i=0;i<2;i++){
    const foot=bones[i?'RightFoot':'LeftFoot'],pad=p.pads[i]
    const point=root.worldToLocal(foot.getWorldPosition(V()))
    const planted=1-smooth((point.y-.128)/.113)
-   pad.position.set(point.x,.003,point.z+.029)
-   pad.material.opacity=.18+.52*planted
+   pad.position.set(point.x,q.steps?(q.steps[i].y-root.position.y)/height+.004:.003,point.z+.029)
+   pad.material.opacity=q.steps?.281*planted:.18+.52*planted
    pad.scale.set(.322-.044*planted,.513-.072*planted,1)
   }
   if(p.bag){
@@ -669,7 +709,7 @@ function step(p,q,t,near,notice,k,y,dt){
    hand.quaternion.slerp(inverse,.791)
    a.parent.getWorldQuaternion(wrist).invert()
    a.quaternion.copy(wrist.multiply(body))
-   a.rotateX(-.124*sin(TAU*time+.29)*stride)
+   swingBag(p,q,time,stride,dt)
   }
  }
 }
@@ -694,27 +734,56 @@ function attach(w,p,source,clips){
  p.shadow=shade
  root.scale.set(p.width,p.height,p.width)
 }
-export function pedestrians(w){
+// A waiting passenger follows the timetable rather than the continuous
+// pavement loops. The tram supplies a short articulated walk at the doors.
+export function platformWalker(w,i){
+ const root=group(w.live),index=[11,23,26,17,14,29,20][i],profile=pick(index)
+ const p={i:index,root,profile,width:.947+.062*(i%3),height:.969+.032*(i%4),turn:0,hi:0,greet:0,last:0,platform:true}
+ root.name='Пассажир '+(i+1)
+ root.visible=false
+ loadCharacter(w,'party-'+profile.name,(source,clips)=>attach(w,p,source,clips))
+ return (t,q,pos)=>{
+  if(!q||!p.skin){root.visible=false;return}
+  const dist=(q.x-pos.x)**2+(q.z-pos.z)**2
+  root.visible=dist<(w.quality===0?29:51)**2
+  if(!root.visible)return
+  root.position.set(q.x,q.y,q.z);root.rotation.y=q.yaw
+  if(t-p.last<(dist<260?0:dist<791?.037:.103))return
+  const near=dist<352
+  detail(p.skin,p.rig.geos,dist<91?0:dist<601?1:2)
+  p.skin.castShadow=near
+  for(const node of p.props)node.visible=near
+  p.shadow.visible=dist<1117&&!q.steps
+  for(const pad of p.pads)pad.visible=near&&!q.steps
+  const k=wrap(atan2(pos.x-q.x,pos.z-q.z)-q.yaw)
+  step(p,q,t,near,dist<19&&abs(k)<1.32&&q.rest>.5,k,pos.y,Math.min(.123,t-p.last))
+  p.last=t
+ }
+}
+export function pedestrians(w,g){
  const people=[],r=rng(33444)
+ const watch=watchers(w,g)
  for(let i=0;i<sidewalks.length;i++){
-  const root=group(w.live),at=route(i)
+  const root=group(w.live),at=promenade(i,sidewalks[i],rng(129819+i*167))
   const profile=pick(i),width=.901+r()*.192,height=.937+r()*.122
   const p={i,root,at,profile,width,height,next:0,last:0,turn:0,hi:0,greet:0}
+  root.name='Прохожий '+(i+1)
   root.visible=false;people.push(p)
   loadCharacter(w,'party-'+profile.name,(source,clips)=>attach(w,p,source,clips))
  }
  w.tick((t,dt,s,pos,now)=>{
+  const flock=watch(t,dt)
   for(let p of people){
-   const {root,at,rig,skin}=p
+   const {root,rig,skin}=p
    if(!rig||!skin)continue
-   const q=at(now)
+   const q=walkClock(p,t,now)
    const dist=(q.x-pos.x)**2+(q.z-pos.z)**2
    root.visible=dist<(w.quality===0?44**2:75**2)
    if(!root.visible)continue
-   const k=wrap(atan2(pos.x-q.x,pos.z-q.z)-q.yaw),far=dist>48*48,near=dist<21*21
-   const notice=dist<4.221**2&&pos.y>3.3&&pos.y<7&&abs(k)<1.412
+   const far=dist>48*48,near=dist<21*21
+   const notice=near&&attendFlock(w,p,q,flock,t,dt)
    root.position.set(q.x,3.206,q.z)
-   root.rotation.y=p.last?toward(root.rotation.y,q.yaw,18,dt):q.yaw
+   root.rotation.y=q.yaw
    if(p.next<t){
     const fine=dist<(w.quality===0?7.5**2:12.8**2)
     const lod=fine?0:dist<27*27?1:2
@@ -723,12 +792,93 @@ export function pedestrians(w){
     for(let prop of p.props)prop.visible=near
     p.shadow.visible=!far;for(let pad of p.pads)pad.visible=near
     p.next=t+(far?.117:near?dist<9*9?0:.028:.062)
-    step(p,q,t,near,notice,k,pos.y,t-p.last)
+    step(p,q,t,near,notice,q.glance||0,notice?.y||pos.y,t-p.last)
     p.last=t
    }
   }
  })
  return people
+}
+
+// Workers start from the same weighted rest frames as the crowd, then
+// reach for the exact focus knob, shutter release, palette or brush.
+export function artist(w,role,position,yaw){
+ const painter=role==='painter',cook=role==='cook'
+ const marshal=role==='marshal',fan=role==='fan'
+ const coach=role==='coach',skater=role==='skater'
+ const index=coach?13:skater?8:painter?39:cook?14:marshal?21:fan?17:28
+ const profile=coach?profiles.sailor:painter||fan?profiles.studio:cook||skater?profiles.student:profiles.local
+ const root=group(w.live,...position)
+ root.name=coach?'Тренер у рампы':skater?'Группа поддержки':painter?'Художница у Невы':cook?'Пекарь на причале':marshal?'Судья автодрома':fan?'На трибуне':'Фотограф на мосту'
+ root.rotation.y=yaw;root.visible=false
+ const p={i:index,root,profile,width:1,height:1,shop:true,turn:0,hi:0,greet:0}
+ loadCharacter(w,'party-'+profile.name,(source,clips)=>{
+  attach(w,p,source,clips)
+  const {actor,bones}=p
+  const attachTo=(name,x,y,z,draw)=>{
+   const item=group(actor,x,y,z)
+   bones[name].attach(item)
+   draw(item);pack(item);p.props.push(item)
+  }
+  if(coach||skater){
+   attachTo('Head',0,profile.eye+.046,-.024,item=>cap(item,coach?0x294e53:0xa55625))
+  }else if(marshal){
+   attachTo('Head',0,1.661,-.012,item=>cap(item,0xb63821))
+  }else if(fan){
+   attachTo('Head',0,profile.eye,-.014,item=>headphones(item,7))
+  }else if(cook){
+   attachTo('Head',0,1.519,-.014,item=>{
+    const linen=textured('fabric_pattern_07',0xfbf0d8,.819,.43)
+    const band=cyl(item,0,.026,-.008,.124,.103,linen,24,.131)
+    band.scale.z*=1.179
+    for(let i=0;i<8;i++){
+     const a=i*PI/4
+     oval(item,.091*sin(a),.133,.096*cos(a)-.009,.076,.083,.073,linen,14)
+    }
+    oval(item,0,.161,-.012,.133,.071,.139,linen,18)
+   })
+  }else if(painter){
+   attachTo('Head',0,1.606,-.023,item=>{
+    const wool=textured('fabric_pattern_07',0x94332b,.883,.5)
+    oval(item,.007,.054,.009,.139,.064,.148,wool,24).rotation.z=.182
+    cyl(item,0,.013,.011,.106,.039,0x522620,28,.125).scale.z*=1.178
+    oval(item,.016,.119,.017,.007,.013,.007,wool,8)
+   })
+   attachTo('Spine02',0,0,0,item=>scarf(item,index))
+  }else{
+   attachTo('Head',0,1.673,-.014,item=>{
+    const felt=textured('fabric_pattern_07',0x393431,.923,.42)
+    oval(item,0,.004,.001,.171,.011,.183,felt,34)
+    oval(item,0,.072,-.011,.117,.103,.129,felt,28)
+    const ribbon=cyl(item,0,.039,-.009,.12,.038,0x80261f,32,.119)
+    ribbon.scale.z*=1.109
+    oval(item,.114,.048,.029,.008,.014,.017,0xcea15f,8)
+   })
+  }
+ })
+ let last=0
+ function poseActor(t,pos,pose){
+  if(!p.skin||w.disposed)return
+  const d=pos.distanceTo(root.position)
+  root.visible=d<(w.quality===0?37:59)
+  if(!root.visible||d>19&&t-last<.084)return
+  const dt=min(.12,max(.001,t-last));last=t
+  const near=d<19
+  p.skin.castShadow=d<24
+  detail(p.skin,p.rig.geos,d<12?0:d<26?1:2)
+  for(const item of p.props)item.visible=d<27
+  for(const pad of p.pads)pad.visible=near
+  const q={stride:0,phase:0,rest:1,turn:0,glance:pose.yaw,elevation:pose.pitch}
+  step(p,q,t,near,true,pose.yaw,0,dt)
+  if(!near)return
+  if(pose.knee)crouch(p,pose.knee)
+  if(pose.lean||pose.turn||pose.roll)offset(p,'Spine01',pose.lean||0,pose.turn||0,pose.roll||0)
+  if(pose.left)armReach(p,0,...pose.left)
+  if(pose.right)armReach(p,1,...pose.right)
+  pose.hands?.(p.bones.LeftHand,p.bones.RightHand)
+ }
+ poseActor.hide=()=>{root.visible=false}
+ return poseActor
 }
 
 // Shopkeepers share the walkers' maps and skeletons. Their callback is driven
@@ -859,13 +1009,13 @@ function shoulderStrap(rig,profile,seat){
 }
 // Riders reuse pedestrian body maps and the same three index buffers.
 // Only the head has to move per frame, and only at street level.
-export function passenger(w,parent,i,[x,y,z],driver=false,compact=false){
+export function passenger(w,parent,i,[x,y,z],driver=false,compact=false,tram=false){
  const profile=[profiles.local,profiles.studio,profiles.student,profiles.sailor][i%4]
  const rig=group(parent,x,y,z)
  rig.rotation.y=PI;rig.visible=false
  const height=compact?(profile===profiles.local?.944:.972):1
  rig.scale.setScalar(height)
- const p={root:rig}
+ const p={root:rig,width:height,height}
  let target=0
  loadCharacter(w,'party-'+profile.name,(source,clips)=>{
   const {rest,names,geos}=sample(source,clips,profile)
@@ -885,29 +1035,65 @@ export function passenger(w,parent,i,[x,y,z],driver=false,compact=false){
    bones[name].position.copy(t);bones[name].quaternion.copy(q)
   })
   const center=sit(actor,bones,driver,compact,profile,y>1.2)
+  if(tram){
+   const head=group(actor,0,profile.eye+.041,-.013)
+   bones.Head.attach(head)
+   cap(head,0x243043)
+   oval(head,0,.077,.102,.018,.021,.009,0xc3a359,12)
+   pack(head)
+   head.traverse(o=>{o.castShadow=false})
+   p.cap=head
+  }
   if(driver&&compact){
    steeringHands(actor,bones,main,profile,z)
    p.strap=shoulderStrap(rig,profile,z)
   }
   actor.position.sub(center)
   rig.add(actor)
-  Object.assign(p,{bones,geos,main,bind:bones.Head.quaternion.clone()})
+  Object.assign(p,{bones,geos,main,bind:bones.Head.quaternion.clone(),
+     neck:bones.neck.quaternion.clone(),back:bones.Spine01.quaternion.clone()})
  })
- return (d,t,rest=0)=>{
+ let previous=0,sway=0,roll=0,elevation=0,hello=0
+ return (d,t,rest=0,accel=0,bank=0,rear=false,steer=0,observer=null)=>{
   const {bones,geos,main,bind}=p
   if(!main)return
   rig.visible=d<(compact?15:30)*(w.quality===0?.683:1)
   if(!rig.visible)return
   if(p.strap)p.strap.visible=d<8.6
+  if(p.cap)p.cap.visible=d<16
   detail(main,geos,d<(w.quality===0?4.5:6.641)?0:d<14?1:2)
   blink(main.material,t*.001,d<7)
-  if(d<17){
+  if(d<24){
    const phase=t*.001+i*4.345
-   const look=driver?(rest?-.337:.051*sin(phase)):sin(phase*.57)*.571
-   target+=(look-target)*.165
+   const dt=Math.max(.001,Math.min(.441,(t-previous)*.001));previous=t
+   const toward=observer?Math.atan2(x-observer.side,observer.ahead+z):0
+   const watch=observer&&Math.abs(toward)<1.972
+   const look=watch?max(-1.156,min(1.156,toward)):rear?.391+.32*sin(phase*.669):driver?(rest?-.377:.066*sin(phase)+.551*steer):sin(phase*.57)*.571
+   target+=(look-target)*(1-Math.exp(-dt*5.61))
+   const pitch=watch?-.573*Math.min(1,Math.max(-.76,observer.up)) :0
+   elevation+=(pitch-elevation)*(1-Math.exp(-dt*4.68))
+   sway+=(accel-sway)*(1-Math.exp(-dt*7.06))
+   roll+=(bank-roll)*(1-Math.exp(-dt*4.12))
    rig.getWorldQuaternion(body)
    bones.Head.quaternion.copy(bind)
-   offset(p,'Head',.023*cos(phase*.8)+(driver?0:.071),target,.021*sin(phase*.51))
+   bones.neck.quaternion.copy(p.neck)
+   bones.Spine01.quaternion.copy(p.back)
+   const rock=compact?.0032:.022
+   const lean=rock*sway+.006*sin(phase*1.826)
+   offset(p,'Spine01',lean,target*(rear?.216:.031),-roll*(compact?.19:2.33))
+   offset(p,'neck',-.23*lean,target*.244,.008*sin(phase*.827))
+   offset(p,'Head',elevation+.023*cos(phase*.8)+(rear?.137:driver?0:.071)-.238*lean,target*.756,.021*sin(phase*.51))
+   if(watch||p.wave){
+    const side=x>0?'Left':'Right',k=x>0?1:-1
+    const a=side+'Arm',b=side+'ForeArm'
+    p.wave??=[bones[a].quaternion.clone(),bones[b].quaternion.clone()]
+    bones[a].quaternion.copy(p.wave[0]);bones[b].quaternion.copy(p.wave[1])
+    hello+=((watch&&d<4.96&&sin(phase*1.398)>.181?1:0)-hello)*(1-Math.exp(-dt*6.79))
+    if(hello>.005){
+     offset(p,a,-.587*hello,.223*k*hello,.094*k*hello)
+     offset(p,b,-1.621*hello,.031*hello,.269*k*hello*sin(phase*7.14))
+    }
+   }
   }
  }
 }

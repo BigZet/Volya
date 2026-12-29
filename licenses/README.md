@@ -8,7 +8,7 @@
 
 | Исходная модель | Файл в игре | Подготовка |
 | --- | --- | --- |
-| [Parrot, Grab3D](https://grab3d.com/models/animals/parrot/) | `plumage/scarlet.glb` | Переработана форма и посадка тела. Добавлены управление шеей, клювом, глазами и лапами, расправляющиеся крылья, хвост и вариант сине-жёлтого ары. Лапы адаптированы и для других птиц. |
+| [Parrot, Grab3D](https://grab3d.com/models/animals/parrot/) | `plumage/scarlet.glb`, `plumage/macaw-lod.glb` | Подготовлена облегчённая сетка для дальнего вида. Переработана форма и посадка тела. Добавлены управление шеей, клювом, глазами и лапами, расправляющиеся крылья, хвост и вариант сине-жёлтого ары. Лапы адаптированы и для других птиц. |
 | [Dog, Grab3D](https://grab3d.com/models/animals/dog/) | `props/hound.glb` | Оптимизация, расцветка и движение на улице |
 | [City Pigeon, Mint](https://mint.gg/free-3d-models/city-pigeon) | `props/pigeon.glb` | Оптимизация и анимация городской стаи |
 | [Hooded Crow, Tevy](https://tevy.dev/models/hooded-crow) | `props/hood.glb` | Подготовлены материалы, воспроизведение анимации и поведение вороны |
@@ -19,7 +19,7 @@
 
 ## Движение птиц
 
-При работе над игровыми движениями использовались визуальные и исследовательские материалы о [движении головы в полёте](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0129287), [взлёте и посадке](https://www.nature.com/articles/s41467-019-13347-3) и [захвате опоры лапами](https://engineering.stanford.edu/news/what-makes-birds-so-good-sticking-their-landings). Для оценки пропорций сине-жёлтого ары использовались [фотографии Дитмара Петрауша](https://www.oiseaux.net/photos/dietmar.petrausch/ara.bleu.1.html). Указанные статьи, фотографии и видеозаписи в дистрибутив не включены.
+При работе над игровыми движениями использовались визуальные и исследовательские материалы о [движении головы в полёте](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0129287), [взлёте и посадке](https://www.nature.com/articles/s41467-019-13347-3), [работе крыльев в вираже](https://faculty.washington.edu/morgansn/pmwiki/uploads/Site/HedrickBiewenerAIAA2007_v2.pdf) и [захвате опоры лапами](https://engineering.stanford.edu/news/what-makes-birds-so-good-sticking-their-landings). Для оценки пропорций сине-жёлтого ары использовались [фотографии Дитмара Петрауша](https://www.oiseaux.net/photos/dietmar.petrausch/ara.bleu.1.html). Указанные статьи, фотографии и видеозаписи в дистрибутив не включены.
 
 ## Иллюстрации и звук
 
@@ -31,6 +31,7 @@
 ## Библиотеки, значки и шрифты
 
 - [Three.js](three.txt) и [ws](ws.txt) входят в сборку.
+- [cannon-es](cannon-es.txt) рассчитывает на сервере столкновения игрушек в квартире.
 - [Lucide](lucide-static.txt) используется для значков.
 - [Manrope](manrope.txt) и [Unbounded](unbounded.txt) используются в интерфейсе и справочнике. В каталоге исходных лицензий также оставлен [Oswald](oswald.txt).
 - [esbuild](esbuild.txt) используется для пересборки из исходников. Сама программа в готовую игру не включена.

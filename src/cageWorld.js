@@ -1,3 +1,5 @@
+import {rafters} from './ceilingArt'
+import {meshFace} from './climbing'
 import * as T from 'three'
 import {ao,block,box,C,canvasTex,cyl,flat,glow,grid,group,lathe,mat,mesh,mix,oval,pack,PI,pipe,plane,ring,rng,rod,stitch,TAU,tex,textured,tint,V} from './geo'
 import {band,brooch,enamelFace,foundry,pin,latchDetails,straps,frayed} from './bellCraft'
@@ -341,6 +343,7 @@ function landingPerch(w,m){
  w.hit(0,1.304,2.675,.912,.034,.117)
 }
 function climb(w,m){
+ ;(w.climbFaces??=[]).push(meshFace(-.361,3.87,0,-1,.326,1.293,2.50,'Лесенка','rope'))
  let g=group(w.g,-.361,2.665,3.883)
  for(let a of [-1,1]){
   rope(g,[a*.141,0,0],[a*.141,-1.393,0],.012,81)
@@ -348,6 +351,35 @@ function climb(w,m){
   ring(g,a*.141,-.033,0,.029,.005,m.brass).rotation.y=PI/2
  }
  for(let i=0;i<6;i++)rod(g,[-.16,-.33-.199*i,0],[.16,-.33-.199*i,0],.0145,i%2?m.cane:m.oak,14)
+ // A parrotlet cannot span the 20 cm gaps between the wooden rungs.
+ // A 47 × 50 mm knotted cotton mesh gives both small claws a purchase.
+ const warp=mat(0xc69b69,.94),weft=mat(0xe5c494,.923),binding=mat(0x456557,.87)
+ const rowY=j=>-.33-.199*j/4
+ for(let col=-2;col<=2;col++){
+   const x=.047*col
+   const strand=[]
+   for(let j=-6;j<=20;j++){
+     const y=rowY(j),over=(j+col)%2!==0
+     const rung=j>=0&&j%4===0
+     strand.push([x+.0018*Math.sin(1.429*j+col),y,rung?-.0177:-.0089+(over?-.0031:.0031)])
+   }
+   pipe(g,strand,.00323,warp,64,6)
+   // Wrap the working ends over the upper and lower rails.
+   for(const j of [0,20]){
+    const y=rowY(j)
+    for(let i=-1;i<=1;i++)ring(g,x+i*.0057,y,0,.017,.0029,binding,10).rotation.y=PI/2
+   }
+ }
+ for(let j=-6;j<20;j++){
+   if(j>=0&&j%4===0)continue
+   const strand=[]
+   for(let col=-3;col<=3;col++){
+     const over=(j+col)%2!==0,end=Math.abs(col)===3
+     const y=rowY(j)-.0028*(1-col*col/9)+.0009*Math.cos(j+col*1.72)
+     strand.push([col*.047,y,end?-.007:-.0089+(over?.0031:-.0031)])
+   }
+   pipe(g,strand,j===-6?.0061:.00318,j===-6?binding:weft,17,6)
+ }
 }
 function tray(w,m){
  let {z}=cage,g=w.g
@@ -401,25 +433,32 @@ function canopy(w,m,wire,rail){
    circ(g,x,2.694,z,.034,.004,m.brass,20)
   }
  }
- for(let j=-12;j<=12;j++){
-  let x=j*.076
-  rod(g,[x,y,2.35],[x,y,3.95],.005,wire,9)
- }
- for(let j of [-1,1])rod(g,[-.95,y+.008,3.15+.35*j],[.95,y+.008,3.15+.35*j],.0085,rail,12)
- let h=group(g,0,2.687,3.15)
- for(let a of [-1,1]){
-  cyl(h,a*.171,0,0,.036,.027,m.antique,22)
-  ring(h,a*.171,.019,0,.032,.007,m.brass).rotation.y=PI*.5
- }
- pipe(h,[[-.17,.028,0],[-.15,.101,0],[-.102,.128,0],[0,.133,0],[.102,.128,0],[.15,.1,0],[.17,.026,0]],.012,m.antique,24,11)
- rod(h,[-.103,.132,0],[.103,.132,0],.019,m.nut,18)
- w.hit(0,2.649,cage.z,cage.w,.062,cage.d)
+ rafters(w,m,wire,rail)
 }
 export function aviary(w,s,m=finishes()){
  const old=w.g
  w.g=w.chunk()
  const g=w.g
  let wire=agedMetal(0x867969,.331,.721),rail=agedMetal(0x745f46,.307,.764)
+ // The chase camera can travel past the wire behind the player. Drop
+ // just that plane in the colour pass. Collision, climbing, shadows
+ // and the view of a bird outside the cage still use the closed mesh.
+ const cut=w.cageCutaway={value:0}
+ for(const stock of [wire,rail]){
+  stock.userData.aviaryCut=true
+  stock.customProgramCacheKey=()=> 'aviary:inside:2'
+  stock.onBeforeCompile=shader=>{
+   shader.uniforms.cutAviary=cut
+   shader.fragmentShader='uniform float cutAviary;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',`
+    #include <clipping_planes_fragment>
+    if(cutAviary > 0.5){
+     vec3 atBar = cameraPosition - vViewPosition * mat3(viewMatrix);
+     if((cameraPosition.z>3.905 && atBar.z>3.926)
+       || (abs(cameraPosition.x)>.905 && abs(atBar.x)>.926 && cameraPosition.x*atBar.x>0.0)) discard;
+    }
+   `)
+  }
+ }
  const {front,top,step,door}=cage
  tray(w,m)
  for(let a of [-1,1]){

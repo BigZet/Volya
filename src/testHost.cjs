@@ -53,6 +53,7 @@ function runCommand(r,p,line,api){
  const shared=name==='skip'||otherZone
  const busy=q=>api.rides?.busy?.(r,q)||api.pitch?.busy?.(r,q)||api.party?.busy?.(r,q)||api.town?.busy?.(r,q)
  if(s.trip||s.depart)return reply(false,'Сначала завершите или отмените перелёт стаи.')
+ if(target&&api.rides?.busy?.(r,p))api.rides.alight?.(r,p,'Взлёт к новой точке')
  if(busy(p)||(shared&&[...r.list.values()].some(busy)))return reply(false,'Сначала завершите активный матч или занятие.')
  const prev=mark(s.zone,p,'Предыдущее место')
  if(name==='skip'){

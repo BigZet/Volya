@@ -156,7 +156,7 @@ export function whiteNights(w,m){
  const fog=scene.fog
  const colors={
   sun:season(sun.color,0xffaa63,0x8db3ff),ground:season(hemi.groundColor,0xffbc86,0x997982),
-  zenith:season(hemi.color,0xb5b5db,0x7194db), fill:season(fill.color,0xffcf9f,0x88adf7),fog:season(fog.color,0xe1b6a1,0x677caa)
+  zenith:season(hemi.color,0xb5b5db,0x789dd9), fill:season(fill.color,0xffcf9f,0x88adf7),fog:season(fog.color,0xdbac99,0x536e9d)
  }
  const u={turnOn:{value:0},whiteNight:{value:0},summerDusk:{value:0},summerSun:{value:V()}}
  paintSky(dome,u)
@@ -179,16 +179,16 @@ export function whiteNights(w,m){
    u.summerSun.value.copy(dir).normalize()
    if(Math.abs(t-prev)<.000024)return
    prev=t
-   sun.intensity=4.279*day+2.70*honey+.43*night
-   scene.environmentIntensity=.896*day+.686*honey+.239*night
-   hemi.intensity=1.162*day+.952*honey+.927*night
+   sun.intensity=4.463*day+3.04*honey+.434*night
+   scene.environmentIntensity=.854*day+.728*honey+.283*night
+   hemi.intensity=1.18*day+.975*honey+1.072*night
    fill.intensity=.33*day+.218*honey+.142*night
    tint(sun.color,colors.sun,day,honey,night)
    tint(fill.color,colors.fill,day,honey,night)
    tint(hemi.color,colors.zenith,day,honey,night)
    tint(hemi.groundColor,colors.ground,day,honey,night)
    tint(fog.color,colors.fog,day,honey,night)
-   fog.density=.00667*day+.00631*honey+.00737*night
+   fog.density=.00456*day+.00493*honey+.00574*night
    if(m.lantern)m.lantern.emissiveIntensity=.738+4.29*lights
  })
 }

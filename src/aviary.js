@@ -5,6 +5,8 @@ import {V,grid,stitch,mesh,group,ao,mat,mix,rng,TAU,imageTex,textured,dispose,pi
 import {birds,clamp} from './shared'
 import {$,I,btn,square,face,toast,sub,prefs} from './ui'
 import {sfx} from './sound'
+import {FlightLab,requestedLab} from './flightLab'
+import {pilotKeys} from './flightLabMotion'
 
 export function branch(g){
  const root=group(g),bark=textured('bark_brown_02',0xcfa27d,.88,.79)
@@ -60,8 +62,19 @@ export class Aviary{
   this.i=unlocked||i<5?i:0;this.skin=skin
   this.close=close;this.unlocked=unlocked;this.t=0;this.mode=0;this.air=0
   this.root=root;this.last=performance.now()
+  if(requestedLab()&&new URLSearchParams(location.search).has('room')){
+   this.roomHeld=new Set()
+   this.earlyInput=new AbortController()
+   window.addEventListener('keyup',e=>this.roomHeld.delete(e.code),{signal:this.earlyInput.signal})
+   window.addEventListener('blur',()=>this.roomHeld.clear(),{signal:this.earlyInput.signal})
+  }
   root.innerHTML='<section id="exhibit"><canvas id="bird3d"></canvas><div class="veil"></div><div class="field-top"><button data-do="hideBirds">'+I('arrow-left',22)+'В меню</button><span class="over">'+I('feather',18)+'Птицы</span></div><article class="field-notes"></article><div class="field-tools"></div><div class="field-footer"></div><div class="field-help">'+I('rotate-3d',19)+'Вращайте мышью <i></i> Колесо приближает</div><div class="viewtools">'+square('origin','rotate-ccw','Начальный ракурс')+square('near','plus','Приблизить')+square('far','minimize','Отдалить')+square('bare','eye-off','Скрыть интерфейс')+'</div><aside class="preBird">'+I('loader-circle',27)+'</aside></section>'
   this.canvas=$('#bird3d')
+  const launch=document.createElement('button')
+  launch.id='flightLabLaunch';launch.dataset.do='movement'
+  launch.title='Разбор движения · L'
+  launch.innerHTML=I('clapperboard',18)+'<span>Разбор движения</span>'
+  $('.field-top').append(launch)
   const render=this.renderer=new T.WebGLRenderer({canvas:this.canvas,antialias:true,alpha:true,powerPreference:'high-performance'})
   render.shadowMap.enabled=prefs.quality>0;render.shadowMap.type=T.PCFSoftShadowMap
   render.setPixelRatio(Math.min(2,Math.max(1,devicePixelRatio,prefs.quality===0?1:1.5),2176/innerWidth))
@@ -92,12 +105,33 @@ export class Aviary{
   this.updateUI()
   prepareBirds().then(()=>{
    if(!this.scene)return
-   this.ready=true;this.load(this.i)
+   this.ready=true
+   if(requestedLab()||this.openingLab)this.startLab(requestedLab())
+   else this.load(this.i)
    $('.preBird').hidden=true
    this.draw()
   }).catch(err=>{if(this.scene){console.error(err);close();toast('Не удалось открыть просмотр птиц')}})
  }
  reset(){this.wanted=startAngle[this.i];this.incline=.077;this.zoom=1}
+ startLab(direct=false){
+  if(this.lab)return
+  if(!this.ready){this.openingLab=true;return}
+  if(this.bare)this.click('bare')
+  this.actor?.dispose();this.actor=null
+  this.lab=new FlightLab(this,studioLight,direct)
+  if(this.roomHeld){
+   this.earlyInput.abort()
+   for(const key of this.roomHeld)this.lab.engage(key,true)
+   this.roomHeld=null
+  }
+ }
+ leaveLab(){
+  const {b,skin}=this.lab
+  this.lab.destroy();this.lab=null
+  if(b!==5||this.unlocked){this.i=b;this.skin=skin}
+  if(requestedLab())history.replaceState({},'','?birds='+this.i)
+  this.last=performance.now();this.load(this.i)
+ }
  updateUI(){
   let id=this.i,b=birds[id]
   $('.field-notes').innerHTML='<span class="latin">'+(id===0&&this.skin?'Ara ararauna':b.latin)+'</span><h2>'+(id===0&&this.skin?'Сине-жёлтый ара':b.name)+'</h2><div class="entry">'+I(b.icon,22)+'<b>'+b.title+'</b></div><p>'+b.skill+'</p><p class="relation">'+I('users-round',17)+b.pair+'</p>'+btn('acceptBird','check','Выбрать','gold')+(id===0||id===5?'<button class="altSkin" data-do="appearance">'+I('palette')+(id===0?this.skin?'Красный ара':'Сине-жёлтый ара':this.skin?'Потёртый красный':'Синий с рыжей грудкой')+'</button>':'')
@@ -114,6 +148,11 @@ export class Aviary{
   this.updateUI();this.reset()
  }
  key(e){
+  if(this.lab){this.lab.key(e);return}
+  if(this.roomHeld&&pilotKeys.includes(e.code)){
+   e.preventDefault();this.roomHeld.add(e.code);return
+  }
+  if(e.code==='KeyL'&&!e.repeat){this.startLab();return}
   if(e.code==='Escape'){if(this.bare)this.click('bare');else this.close();return}
   if(e.code==='ArrowLeft'||e.code==='ArrowRight'){
    const count=this.unlocked?6:5
@@ -122,6 +161,8 @@ export class Aviary{
   else if(e.code==='KeyH')this.click('bare')
  }
  click(id){
+  if(this.lab){this.lab.click(id);return}
+  if(id==='movement'){this.startLab();return}
   if(id==='hideBirds'){this.close();return}
   if(id==='acceptBird'){this.close(this.i,this.skin);return}
   if(id==='bare'){
@@ -149,6 +190,7 @@ export class Aviary{
  draw=()=>{
   if(!this.scene)return
   this.loop=requestAnimationFrame(this.draw)
+  if(this.lab){this.lab.draw(performance.now());return}
   if(document.hidden)return
   let now=performance.now(),dt=(now-this.last)*.001
   if(dt<1/74)return
@@ -176,7 +218,9 @@ export class Aviary{
  }
  destroy(){
   if(!this.scene)return
+  this.earlyInput?.abort()
   window.removeEventListener('resize',this.resize);cancelAnimationFrame(this.loop)
+  this.lab?.destroy();this.lab=null
   this.actor?.dispose();this.sun.shadow.dispose()
   dispose(this.scene);this.scene=null;this.renderer.dispose();this.renderer.forceContextLoss()
  }

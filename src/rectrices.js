@@ -1,23 +1,24 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {grid,mesh,mat} from './geo'
+import {grid,mat} from './geo'
 
 const {sin,cos,abs,PI}=Math
 const {lerp,smoothstep}=T.MathUtils
+import {rudder} from './tailRig'
 let vanes
 // Twelve rectrices. The middle pair overlaps the lateral ones, and the
 // two sides rotate independently about their roots rather than scaling.
-function surface(open){
+function surface(){
  const strips=[]
  for(let rank=0;rank<6;rank++)for(let sign of [-1,1]){
   const span=[.658,.584,.498,.432,.373,.317][rank]+sin(rank*71+sign*12)*.005
   const rootYaw=(.001+.024*rank)*sign
-  const yaw=rootYaw+open*sign*(.007+.074*rank)
-  const width=[.039,.035,.035,.037,.038,.036][rank]
+  const yaw=rootYaw
+  const width=[.043,.049,.048,.045,.043,.039][rank]
   const seed=rank*2+(sign<0?1:0)
   let curve=grid(14,38,(u,v)=>{
    const side=u*2-1,d=abs(side)
-   const edge=(1-.217*smoothstep(.51,.933,v))*Math.max(.004,1-v**(6.74+rank*.62))**.636
+   const edge=(1-.116*smoothstep(.51,.933,v))*Math.max(.004,1-v**(6.74+rank*.62))**.636
    const spread=.314+.726*smoothstep(.006,.284,v)
    const margin=.987-.168*sign*side+.014*cos(93*v+44*rank)
    const f=width*edge*spread*margin*side
@@ -25,7 +26,7 @@ function surface(open){
    const x=.011*(1-v)+sign*(.0026+.0067*rank)+sin(yaw)*s+cos(yaw)*f+sign*sin(3.98*v)*(.0019+.0012*rank)
    // Camber contributes both a cast shadow and an actual overlap at the seam.
    const arch=.009*cos(v*3.14)-.0097*v*v-.0068*d*d-.0051*rank+.00164*sign
-   const elev=arch+sin(v*4.18+.81*rank)*v*.0031-.0062*sign*side-.016*open*v*v*(rank*.25)+.012*rank*.2*v*v
+   const elev=arch+sin(v*4.18+.81*rank)*v*.0031-.0062*sign*side+.012*rank*.2*v*v
    const reach=cos(yaw)*s-sin(yaw)*f
    const y=.177+elev-reach*.6103
    const z=.183+.7921*reach
@@ -39,9 +40,7 @@ function surface(open){
 }
 function fan(){
  if(vanes)return vanes
- vanes=surface(0)
- const spread=surface(1)
- for(const key of ['normal','position'])vanes.morphAttributes[key]=[spread.attributes[key]]
+ vanes=surface()
  vanes.userData.shared=true
  return vanes
 }
@@ -78,7 +77,5 @@ export function rectrices(tail,red){
      diffuseColor.rgb*=c*variance*shadow;
    `)
  }
- const o=mesh(tail,fan(),coat)
- o.castShadow=true;o.receiveShadow=true
- return o
+ return rudder(tail,fan(),coat,true)
 }

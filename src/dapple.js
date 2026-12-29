@@ -68,7 +68,9 @@ export function ambientField(w,extra=[]){
   if(!materials.has(m)){
    const p=m.userData.shared?m.clone():m
    p.userData.shared=false
-   p.onBeforeCompile=(shader)=>{
+   const original=m.onBeforeCompile
+   p.onBeforeCompile=(shader,renderer)=>{
+    if(m.userData.aviaryCut)original.call(p,shader,renderer)
     shader.uniforms.roomField={value:data}
     shader.vertexShader='varying vec3 roomXyz;\n'+shader.vertexShader.replace('#include <project_vertex>',`
      #include <project_vertex>

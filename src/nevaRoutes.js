@@ -6,7 +6,7 @@ export const sidewalks=[
  [[-6.413,5.592],[-6.414,11.783],[-5.693,13.479],[-5.792,16.745],[-5.834,45.241]],
  [[-5.361,15.116],[-5.256,29.184],[-5.36,42.426]],
  [[-15.74,9.832],[-23.581,9.798],[-29.793,9.908]],
- [[-15.649,4.978],[-22.693,5.643],[-28.467,5.646]],
+ [[-15.649,5.327],[-22.693,5.643],[-28.467,5.646]],
  // Птичий переулок, магазин, сквер
  [[-3.757,13.413],[4.763,13.413],[6.381,12.955],[10.974,12.844],[16.025,12.112],[26.364,12.343]],
  [[-2.117,-6.748],[6.701,-6.818],[13.415,-7.329],[24.134,-7.311]],
@@ -67,13 +67,25 @@ export const ferries=[
  {name:'Волна',alongZ:false,width:1.982,length:4.928,z:108.592,deck:1.921,speed:4.117,phase:172.629},
  {name:'Соня',alongZ:false,width:1.877,length:4.563,z:108.592,deck:1.874,speed:4.117,phase:420.129}
 ]
+const along=(f,t)=>((t*f.speed+f.phase)%495+495)%495-247.5
+// The roof, hull and passengers all sample the same swell. Crossing an
+// oncoming boat's wake produces a short, damped roll toward the other lane.
 export function boatAt(i,now=Date.now()){
- const f=ferries[i]
- const along=(((now*.001*f.speed+f.phase)%495)+495)%495-247.5
- const deck=f.deck+.014*Math.sin(now*.00247+i*1.81)
- return [along,deck,f.z]
+ const t=now*.001,f=ferries[i],d=Math.sign(f.speed),x=along(f,t)
+ const a=x*.429+t*1.132+f.z*.56,b=x*.176-t*1.412+f.z*.31
+ let wake=0
+ if(i<5)for(let j=d>0?3:0;j<(d>0?5:3);j++){
+  const gap=d*(x-along(ferries[j],t))
+  if(gap<1||gap>25)continue
+  const u=(gap-1)/24
+  wake+=Math.sin(u*Math.PI)**2*Math.sin(10.43*u)
+ }
+ const deck=f.deck+.017*Math.sin(a)+.012*Math.cos(b)+.037*wake
+ const tilt=d*(.0081*Math.cos(a)-.0037*Math.sin(b))+.0047*wake
+ const roll=.012*Math.sin(1.831*t+i*1.463)+.0067*Math.sin(b)-.041*wake
+ return [x,deck,f.z,tilt,roll,wake]
 }
 export function boatReleases(i,now=Date.now()){
- const x=boatAt(i,now)[0]
+ const x=along(ferries[i],now*.001)
  return x<=-111||x>=125
 }

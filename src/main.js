@@ -1,4 +1,5 @@
 import {saves,archive,notebooks} from './saves'
+import {hangars,tryHall} from './hangars'
 import {Aviary} from './aviary'
 import {prepareBirds} from './rig'
 let aviary
@@ -8,7 +9,9 @@ import {startSound,sfx,volumes,ambient} from './sound'
 import {Session} from './session'
 
 const back=$('#back'),screen=$('#screen'),modal=$('#modal'),stage=$('#stage'),wipe=$('#wipe')
-let invite=(new URLSearchParams(location.search).get('room')||'').slice(0,5).toUpperCase()
+const link=new URLSearchParams(location.search)
+let invite=(link.get('room')||'').slice(0,5).toUpperCase()
+if(link.has('lab')&&/^[1-3]$/.test(invite))invite=''
 let page='',name=get('nick',''),code=invite,bird=get('bird',0),skin=get('skin',0),prize=get('unlock','')
 let session,socket,netData,rejoin=false,tries=0,retryTimer
 if(!prize&&bird===5)bird=0
@@ -20,7 +23,7 @@ function tools(){
 }
 function home(){
  page='home';back.className='';screen.hidden=false;back.hidden=false;stage.hidden=true
- screen.innerHTML=tools()+'<div class="home"><div class="eyebrow">Кооперативное приключение</div><h1 class="logo"><img src="title.svg" alt="На волю!">'+titleFeather+'</h1><div class="actions">'+btn('new','play','Создать игру','gold',I('chevron-right'))+btn('join','users-round','Войти по коду','',I('chevron-right'))+'</div></div>'+
+ screen.innerHTML=tools()+'<div class="home"><div class="eyebrow">Кооперативное приключение</div><h1 class="logo"><img src="title.svg" alt="На волю!">'+titleFeather+'</h1><div class="actions">'+btn('new','play','Создать игру','gold',I('chevron-right'))+btn('join','users-round','Войти по коду','',I('chevron-right'))+btn('hangars','wind','Тестовые комнаты','',I('chevron-right'))+'</div></div>'+
  '<div class="home-foot"><button data-do="guide">'+I('book-open')+'Как играть</button><i class="sep"></i><button data-do="birds">'+I('feather')+'Птицы</button><i class="sep"></i><button data-do="medals">'+I('trophy')+'Достижения</button><span class="cap">'+I('users-round',19)+'<b>1–6 игроков</b></span></div>'
  const old=last()
  if(saves().length)$('.home-foot').insertAdjacentHTML('afterbegin','<button data-do="saves">'+I('book-marked')+'Путешествия</button><i class="sep"></i>')
@@ -170,6 +173,8 @@ function go(id,e){
   r?.catch(()=>toast('Полный экран недоступен'));return
  }
  if(page==='game'){session?.click(id,e);return}
+ if(page==='home'&&!modal.hidden&&$('.flightHalls')&&tryHall(id,b=>{hideBox();preview(b)}))return
+ if(id==='hangars'){hangars(bird,skin);return}
  if(id in settings){showBox(settings[id](),id==='settings'?'medium':'wide');return}
  switch(id){
  case'new':case'join':setup(id==='join');break

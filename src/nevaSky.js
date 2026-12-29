@@ -15,25 +15,68 @@ function backdropWall(flat=false){
   for(let i=0;i<4;i++)for(let j=0;j<3;j++){
    let x=i*128,y=j*160
    if(flat){
-    c.fillStyle=next()>.266?'#526577':'#80909c';c.fillRect(x+4,y+8,119,144)
-    c.fillStyle='#313a45';c.fillRect(x+6,y+6,112,5)
-    c.fillStyle='#a8adb1';c.fillRect(x,y+146,129,7)
+    const glass=c.createLinearGradient(0,y,0,y+160)
+    glass.addColorStop(0,'#2c383e')
+    glass.addColorStop(.21,next()>.3?'#5c777e':'#889fa5')
+    glass.addColorStop(1,next()>.7?'#495d67':'#344455')
+    c.fillStyle=glass;c.fillRect(x+4,y+8,119,141)
+    c.fillStyle='#282c37';c.fillRect(x+6,y+6,112,11)
+    c.fillStyle='#a8adb1';c.fillRect(x,y+133,129,13)
+    c.fillStyle='#728492';c.fillRect(x+56,y+16,4,117)
+    if(next()<.55){c.fillStyle='#9fafad88';c.fillRect(x+6,y+17,111,12+next()*75)}
    }else{
     c.fillStyle='#d2c8bb';c.fillRect(x,y,129,4)
     c.fillStyle='#73625566';c.fillRect(x+26,y+31,81,102)
     c.fillStyle='#fff7ea';c.fillRect(x+26,y+27,76,99)
-    c.fillStyle=next()>.871?'#ac8755':'#454f5e';c.fillRect(x+34,y+35,61,84)
-    c.fillStyle='#7d8b90';c.fillRect(x+34,y+36,61,27)
+    c.fillStyle=next()>.871?'#a8825c':'#2e3942';c.fillRect(x+34,y+35,61,84)
+    c.fillStyle='#71828e';c.fillRect(x+34,y+36,61,27)
+    c.fillStyle=next()>.6?'#ada69988':'#424e5899'
+    c.fillRect(x+35,y+39,7+next()*19,81)
     c.fillStyle='#172731';c.fillRect(x+34,y+35,61,8)
     c.fillStyle='#e4dacb';c.fillRect(x+61,y+34,5,90);c.fillRect(x+34,y+63,61,4)
     c.fillStyle='#b4a792';c.fillRect(x+21,y+24,84,7)
     c.fillStyle='#fff4e8';c.fillRect(x+20,y+124,91,6)
+    c.fillStyle='#4b3b345c';c.fillRect(x+21,y+130,90,7)
+    if(j===0){
+     c.fillStyle='#010f1b3f';c.fillRect(x,y,128,20)
+     c.fillStyle='#fff2dd';c.fillRect(x,y+21,128,6)
+    }
    }
   }
  },512,480)
  const material=mat(0xffffff,flat?.301:.771,flat?.297:.027,{map,vertexColors:true})
  material.userData.shadow=false
  return material
+}
+// A single sheet of windows also serves as a far-distance light mask. Each
+// flat switches on as the sun drops, independently of adjacent storeys.
+function towerLights(m,w){
+ const night={value:0}
+ w.tick(()=>{night.value=Math.min(1,(w.dusk||0)*.47+(w.night||0))})
+ for(const skin of [m.glass,m.wall]){
+  const tower=skin===m.glass
+  skin.customProgramCacheKey=()=>tower?'sky/city-business':'sky/city-housing'
+  skin.onBeforeCompile=shader=>{
+   shader.uniforms.streetNight=night
+   shader.vertexShader='varying float sideID;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    sideID=dot(normal.xz,position.xz)*.17;
+   `)
+   shader.fragmentShader='varying float sideID;uniform float streetNight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    vec2 address=vMapUv*vec2(4.,3.);
+    vec2 centre=abs(fract(address)-vec2(.5,.519));
+    vec2 halfPane=${tower?'vec2(.409,.321)':'vec2(.227,.257)'};
+    vec2 radius=max(vec2(.02),fwidth(address)*.51);
+    vec2 pane=(1.-smoothstep(halfPane-radius,halfPane+radius,centre))
+            *(1.-smoothstep(.27,.627,radius));
+    float unitID=fract(2751.77*sin(dot(floor(address),vec2(14.295,7.994))+floor(sideID*17.)));
+    float on=smoothstep(.892,.969,unitID+streetNight*${tower?'.237':'.414'});
+    vec3 lamp=mix(vec3(.33,.226,.139),vec3(.91,.423,.127),unitID);
+    outgoingLight+=lamp*on*pane.x*pane.y*streetNight;
+    #include <opaque_fragment>
+   `)
+  }
+ }
 }
 export function distantMaterials(){
  const solid=mat(0xffffff,.766,.061,{vertexColors:true})
@@ -47,13 +90,21 @@ export function backgroundHouse(q,m,x,z,width,depth,h,c,top,flat=false,detail=tr
   const a=i*PI/2,l=i%2?depth:width,d=i%2?width:depth
   const p=g.cloneAt(Math.sin(a)*d*.5,Math.cos(a)*d*.5,a)
   const columns=Math.max(1,Math.round(l/(flat?1.771:3.221)))
-  p.plane(0,(h+base)/2,0,l,h-base,flat?m.glass:m.wall,c,coords(0,0,columns*.25,n/3),[.453,.453,.877,.877])
+  p.plane(0,(h+base)/2,0,l,h-base,flat?m.glass:m.wall,c,coords(0,0,columns*.25,n/3),[.268,.294,.837,.906])
  }
  const over=detail?.214:.071
  g.box(0,h-.105,0,width+2*over,.217,depth+2*over,m.solid,flat?0x697d84:0xe3d8c8,39)
  if(flat){
   g.floor(0,h+.009,0,width+over,depth+over,m.solid,top)
-  g.box(0,h+1.119,0,width*.27,2.221,depth*.19,m.solid,0x5e737a,47)
+  const sign=(Math.floor(x)%2===0?1:-1)
+  g.box(sign*width*.17,h+1.119,-depth*.144,width*.34,2.221,depth*.319,m.solid,0x5e737a,47)
+  g.box(sign*width*.17,h+2.234,-depth*.144,width*.36,.156,depth*.338,m.solid,0x32424b,47)
+  g.box(-sign*width*.318,h+.841,depth*.202,width*.119,1.677,depth*.141,m.solid,0x8e928f,47)
+  for(let i=0;i<4;i++){
+   const l=i%2?depth:width,d=i%2?width:depth,b=g.cloneAt(0,0,i*PI/2)
+   b.box(sign*l*.287,(h+base)*.5,d*.5+.021,l*.125,h-base,.372,m.solid,0x969da4,15,[.351,.371,.888,.884])
+   b.box(0,h-.713,d*.5+.019,l+.04,.29,.131,m.solid,0xd1d4d7,15)
+  }
   return
  }
  const rise=Math.min(2.934,Math.min(width,depth)*.198)
@@ -127,6 +178,7 @@ function horizon(w){
 }
 export function skyline(w){
  const m=distantMaterials(),q=new Panorama(),next=rng(7340)
+ if(!w.vista)towerLights(m,w)
  const pick=arr=>arr[Math.floor(next()*arr.length)]
  outskirts(q,m)
  const rows=[[-343,-303],[-298,-267],[-262,-231],[-228,-204],[-199,-171],[-143,-116],[-60,-40],[-32,-21],[-6,7],[16,42],[60,87],[127,146],[168,187],[191,222],[229,261],[269,306]]
@@ -141,7 +193,7 @@ export function skyline(w){
     const depth=Math.max(7,Math.min(f-b-1.5,11+next()*14))
     const z=(b+f)*.5+(next()-.5)*(f-b-depth)*.882
     const large=next()>.898&&(Math.abs(x)>195||z< -214||z>215)
-    const h=large?26+next()*39:11.33+next()*15.379
+    const h=large?24.72+next()*14.31:11.33+next()*13.774
     if(!wet(cx,z)&&!wet(x+.1,z)&&!wet(x+width-.1,z)){
      backgroundHouse(q,m,cx,z,width,depth,h,large?0xc5d1df:pick(plaster),pick(roofs),large,Math.abs(cx)<211&&Math.abs(z)<219,2.937)
     }

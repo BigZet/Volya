@@ -73,6 +73,7 @@ export function asphalt(w,m,q){
   const path=q.cloneAt(cx,cz,wide?0:-PI/2)
   const allowed=(u,central=false)=>{
    const [x,,z]=path.point(u,0,0)
+   if(Math.abs(x-32.5)<3.52&&Math.abs(z+85.8915)<8.714)return false
    return (!wet(x,z)||inList(bridges,x,z))&&!intersection(x,z,r)&&(!central||!cross(x,z))
   }
   if(width>4.19){

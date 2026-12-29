@@ -1,5 +1,7 @@
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),zlib=require('node:zlib')
 const {WebSocketServer}=require('ws')
+const {sourceFrame}=require('./formationClock')
+const {acceptMotion}=require('./motionWire')
 const {localCommands,runCommand}=require('./testHost.cjs')
 const {birds,initial,sites,available,at,clamp,partIds,dist,turn,current,startPositions,pairIds,pairWin,rings}=require('./shared')
 const host=process.env.HOST||'127.0.0.1',port=Number(process.env.PORT||4192),root=path.join(__dirname,'public')
@@ -109,8 +111,21 @@ const {satisfied}=require('./berth.js')
 const modules=[
  api.journey=require('./journeyHost.cjs')(api),
  api.wings=require('./wingHost.cjs')(api),
+ api.tow=require('./towHost.cjs')(api),
+ api.skim=require('./skimHost.cjs')(api),
+ api.ballet=require('./balletHost.cjs')(api),
+ api.ruby=require('./rubyHost.cjs')(api),
+ api.roost=require('./roostHost.cjs')(api),
+ api.museum=require('./museumHost.cjs')(api),
  api.party=require('./partyHost.cjs')(api),
- api.town={busy:(r,p)=>api.wx?.busy(r,p)||api.alley?.busy(r,p)||api.quay?.busy(r,p)||api.case?.busy(r,p)||api.forest?.busy(r,p)||false},
+ api.raid=require('./raidHost.cjs')(api),
+ api.dive=require('./diveHost.cjs')(api),
+ api.rookery=require('./rookeryHost.cjs')(api),
+ api.toys=require('./toysHost.cjs')(api),
+ api.ceiling=require('./ceilingHost.cjs')(api),
+ api.trapeze=require('./trapezeHost.cjs')(api),
+ api.regatta=require('./regattaHost.cjs')(api),
+ api.town={busy:(r,p)=>api.raid?.busy(r,p)||api.dive?.busy(r,p)||api.rookery?.busy(r,p)||api.wx?.busy(r,p)||api.alley?.busy(r,p)||api.quay?.busy(r,p)||api.case?.busy(r,p)||api.forest?.busy(r,p)||false},
  api.temple=require('./templeHost.cjs')(api),
  api.field=require('./fieldHost.cjs')(api),
  api.homing=require('./homingHost.cjs')(api),
@@ -362,15 +377,13 @@ function handle(r,p,m){
  if(m.t==='move'){
   let a=m.a
   if(m.zone!==s.zone||!Array.isArray(a)||a.length!==6||!a.every(Number.isFinite))return
-  p.sampleAt=now
+  p.sampleAt=sourceFrame(p,m.phaseAt,now,s.zone)
   progress.movement(p,now,a,a[5]|0)
   p.p=[clamp(a[0],-160,160),clamp(a[1],0,110),clamp(a[2],-200,180)]
   p.rot=[a[3]%6.28319,clamp(a[4],-1.55,1.55)]
   p.flags=clamp(a[5]|0,0,63)
-  if(Array.isArray(m.motion)&&(m.motion.length===11||m.motion.length===15)&&m.motion.every(Number.isFinite)){
-   let pos=[6.284,40,1.571,1.08,1,1,3,1,.918,1,1,1,1,47,1]
-   p.motion=m.motion.map((v,i)=>clamp(v,[2,3,8,11,12].includes(i)?-pos[i]:0,pos[i]))
-  }
+  const motion=acceptMotion(m.motion)
+  if(motion)p.motion=motion
   if(s.zone===1&&satisfied(p)&&!p.claimedBerth&&!api.party.busy?.(r,p)){
    p.claimedBerth=true
    if(progress.give(p,85,'Свистать всех наверх!',17,'pirate'))note(r,p.name+' принят на борт!','anchor')
@@ -402,7 +415,7 @@ function handle(r,p,m){
  }
  if(m.t==='action'&&now-(p.action||0)>240){
   p.action=now
-  if(['call','dance','peck','preen','wave','heart','flap'].includes(m.a))act(r,p,m.a)
+  if(['call','dance','peck','preen','wave','heart','flap','juggle'].includes(m.a))act(r,p,m.a)
   if(m.a==='mark'&&Array.isArray(m.pos)&&m.pos.length===3&&m.pos.every(Number.isFinite))act(r,p,'mark','',m.pos)
   if(m.a==='share'||m.a==='hug'){
    let q=r.list.get(m.id)

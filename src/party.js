@@ -1,6 +1,10 @@
 import {partyPanel,updateRoster} from './partyPanels'
 import {MatchHUD} from './partyHud'
-import {catalog,gameName,inPlay,cleanChoice,cageLocked} from './partyRules.js'
+import {catalog,gameName,inPlay,cleanChoice,cageLocked,stageGame,partyCategory,partyNext} from './partyRules.js'
+import {HushView} from './partyHushView'
+import {CakeView} from './partyCakeView'
+import {VaultView} from './partyVaultView'
+import {SpoonsView} from './partySpoonsView'
 import {refresh} from './dialogs'
 import {safe,toast,prefs,I,$} from './ui'
 import {sfx} from './sound'
@@ -13,13 +17,14 @@ import {PeakView} from './partyPeakView'
 import {EchoView} from './partyEchoView'
 import {WiresView} from './partyWiresView'
 import {LensView} from './partyLensView'
-const games={lens:LensView,wires:WiresView,echo:EchoView,peak:PeakView,nut:NutView,battle:BattleView,swarm:BattleView,hide:HideView,race:TrackView,relay:TrackView,radar:TrackView}
+const games={spoons:SpoonsView,vault:VaultView,cake:CakeView,paw:HushView,lens:LensView,wires:WiresView,echo:EchoView,peak:PeakView,nut:NutView,battle:BattleView,swarm:BattleView,hide:HideView,race:TrackView,relay:TrackView,radar:TrackView}
 const noWorldKeys=new Set(['KeyE','KeyQ','KeyF','KeyR','KeyG','KeyM','KeyT','KeyY','KeyJ','KeyI','KeyC','KeyB','Tab'])
 const ownMenus=new Set(['party','pause'])
 class Party{
  constructor(g){
   this.g=g;this.a=null;this.me=null;this.game=null
   this.options={};this.selected='race';this.showResults=false
+  this.stamps=[];this.filter='all';this.bag=[];this.wasCaged=false
   this.hud=new MatchHUD(this)
   this.pendingWarp=null;this.queued=false
  }
@@ -56,10 +61,44 @@ class Party{
   this.send('input',{action,...data})
  }
  panel(id){
-  if(id==='party'||id==='pause'&&this.busy())return partyPanel(this)
+  if(id==='party'||id==='pause'&&this.busy()){
+   if(!this.busy()&&cageLocked(this.g.s)&&!this.wasCaged){
+    this.selected='echo';this.filter='all';this.wasCaged=true
+   }
+   return partyPanel(this)
+  }
  }
  refresh(){
-  if(this.g.dialog==='party'||this.g.dialog==='pause'&&this.busy())refresh(this.g)
+  if(this.g.dialog!=='party'&&!(this.g.dialog==='pause'&&this.busy()))return
+  const nav=document.querySelector('.pChoose .pNav'),x=nav?.scrollLeft,y=nav?.scrollTop
+  refresh(this.g)
+  const list=document.querySelector('.pChoose .pNav')
+  if(list&&nav){
+   list.scrollTop=y;list.scrollLeft=x
+   const active=list.querySelector('[aria-pressed=true]')
+   if(active){
+    const r=active.getBoundingClientRect(),box=list.getBoundingClientRect()
+    if(r.bottom>box.bottom)list.scrollTop+=r.bottom-box.bottom
+    if(r.top<box.top)list.scrollTop-=box.top-r.top
+    if(r.right>box.right)list.scrollLeft+=r.right-box.right
+    if(r.left<box.left)list.scrollLeft-=box.left-r.left
+   }
+  }
+ }
+ pick(id){
+  if(!this.available(id))return
+  if(!partyCategory(id,this.filter))this.filter='all'
+  this.selected=id;this.plan=false
+  if(this.showResults){this.showResults=false;this.g.show('party')}
+  else this.refresh()
+ }
+ shuffle(){
+  const possible=catalog.map(x=>x.id).filter(k=>partyCategory(k,this.filter)&&this.available(k)&&k!==this.selected&&(!cageLocked(this.g.s)||k==='echo'))
+  if(!possible.length)return
+  this.bag=this.bag.filter(k=>possible.includes(k))
+  if(!this.bag.length)this.bag=possible
+  const index=Math.floor(Math.random()*this.bag.length)
+  this.pick(this.bag.splice(index,1)[0])
  }
  dismiss(id){if(id==='party'&&this.a?.phase==='results')this.showResults=false}
  openGame(solo=false){
@@ -79,7 +118,18 @@ class Party{
   if(id==='close'&&g.dialog==='party'&&g.originMenu&&!this.busy()&&this.a?.phase!=='results'){g.show('pause');return true}
   if(typeof id==='string'&&id.startsWith('party-')){
    const [_,op,name,v]=id.split('-')
-   if(op==='select'&&this.available(name)){this.selected=name;this.plan=false;this.refresh()}
+   if(op==='select'&&this.available(name))this.pick(name)
+   else if(op==='filter'&&['all','team','score'].includes(name)){
+    this.filter=name;this.bag=[]
+    if(!partyCategory(this.selected,name))this.pick(catalog.find(x=>partyCategory(x.id,name)&&this.available(x.id))?.id)
+    else this.refresh()
+   }
+   else if(op==='random')this.shuffle()
+   else if(op==='spoons'){
+    const next=partyNext(this)
+    if(next)this.pick(next)
+    else g.show('wardrobe')
+   }
    else if(op==='plan'){this.plan=!this.plan;this.refresh()}
    else if(op==='opt'){
     const opts=this.options[this.selected]??={}
@@ -142,6 +192,7 @@ class Party{
   if(m.t!=='party')return
   const g=this.g
   if(m.op==='warp'){this.warp(m);return true}
+  if(m.op==='stamps'){this.stamps=m.won;return true}
   if(m.op==='state'){
    const prev=this.a,prevMe=this.me
    this.a=m.data;this.me=m.data.members.find(x=>x.id===g.id)
@@ -156,6 +207,7 @@ class Party{
    this.hud.invitation()
    if(this.a.phase==='results'&&this.me&&!this.me.left&&changed&&g.active&&!fresh){
     this.selected=this.a.mode;this.options[this.a.mode]=this.a.opt;this.showResults=true
+    if(!partyCategory(this.selected,this.filter))this.filter='all'
     sfx(this.a.result.winners.includes(g.id)?'power':'page',0,.82)
     if(g.dialog!=='chat')g.show('party')
    }else if(this.a.phase==='lobby'){
@@ -186,7 +238,7 @@ class Party{
   const g=this.g,Screen=games[this.a.mode]
   if(!Screen||!g.world)return
   this.saved={energy:g.flight.energy}
-  if(g.dialog)g.dismiss(this.a.mode!=='echo')
+  if(g.dialog)g.dismiss(!stageGame(this.a.mode))
   if(g.story)g.story.end()
   this.group=group(g.world.scene)
   this.hud.start()

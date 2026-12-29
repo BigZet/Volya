@@ -7,6 +7,8 @@ import {Panorama,coords} from './nevaMesh'
 import {scenery} from './worldProps'
 import {freePavement} from './nevaRoadwork'
 import {stops,stationAt,busAt,schedule} from './routeMath'
+import {busPeople} from './nevaBusLife'
+import {platformWalker} from './avenue'
 
 const charcoal=0x24292d,pewter=0xa8adab
 function letterboard(w,p,m){
@@ -159,6 +161,12 @@ function notices(p,m){
  rear.plane(.31,4.52,.161,.992,1.803,scheduleMat,0xffffff,coords())
 }
 export function busDetails(w,m,q,kit){
+ const walkers=Array.from({length:5},(_,i)=>platformWalker(w,(i+2)%7))
+ const poses=new Array(walkers.length)
+ w.tick((t,dt,s,p,now)=>{
+  busPeople(poses,busAt(now),now,p)
+  for(let i=0;i<walkers.length;i++)walkers[i](t,poses[i],p)
+ })
  const p=q.cloneAt(-4.248,8.62,-PI/2)
  letterboard(w,p,m)
  notices(p,m)

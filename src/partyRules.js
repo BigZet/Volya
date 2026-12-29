@@ -4,6 +4,14 @@ export const habitats=['Квартира','Петербург','Тропики']
 export const cageLocked=s=>s.zone===0&&!s.open
 export const gameColors=['#ffd261','#6feed3','#ff9779','#96c3ff','#f696e9','#c5eb6f']
 const modes=[
+ ['spoons','Кто свистнул?','scan-search','#ffcd8e','Вычислите сороку','У ложки на E поймайте стрелку в секторе. Донесите улику до чашки и бросьте на ЛКМ. На F поставьте рамку для проверки чужой ложки. Среди 3–6 игроков один может подделать след. Найдите его по печатям в досье на Tab.',
+  [['roster','Подозреваемые',['Тайная роль','Свидетели']],['length','Дела',['Одно','Три']],['hard','Ритм',['Обычный','Спешка']]]],
+ ['vault','Банк сухарей','key-round','#8adccd','Один рычаг на всех','Каждый видит только свои стенки. Орехи катятся вместе до упора. Укажите общий наклон на WASD или примите ход друга пробелом. Все орехи должны оказаться в замках одновременно.',
+  [['length','Хранилище',['Три сейфа','Шесть сейфов']],['hard','Механизм',['Простой','Хитрый']],['glass','Чертежи',['Раздельно','Общие']]]],
+ ['cake','Торт на вынос','chef-hat','#ffa4b6','Не уроните торт!','Несите поднос на D. Пробел поднимает ваш край, S опускает. Если торт съехал, подхватите его на F. Подведите верх торта к украшению, замрите и несите к блюду.',
+  [['order','Первый заказ',['Вишня','Селёдка','Свадьба']],['length','Смена',['Один заказ','Все три']],['hard','Поднос',['Обычный','Скользкий']]]],
+ ['paw','Тихо, кот!','cat','#ffbe82','Пока кот не видит','У золотого кольца нажмите E и тяните влево. Друг может отвлечь кота на F из-под крыши. На красной кнопке вызовите лапу и отбегите. За дверью потяните второе кольцо, если кто-то отстал.',
+  [['length','Мастерские',['Три','Шесть']],['hard','Кот',['Соня','Ловкач']],['mix','Порядок',['По порядку','Вразброс']]]],
  ['race','Гонки','flag','#ffcb55','Кто первым пройдёт все ворота?','Летите через золотые кольца. В центре каждого можно поймать ускорение. В одиночку попробуйте обогнать золотую искру и улучшить свой рекорд.',
   [['route','Маршрут','course'],['reverse','Направление',['По трассе','Обратно']],['hard','Размер ворот',['Обычные','Узкие']]]],
  ['hide','Прятки','eye-off','#8cedba','Станьте частью пейзажа','Подберите окраску на B или скопируйте цвет предмета на Q. Водящий ищет по голосам и ловит взглядом. В одиночку найдите спрятавшихся птиц.',
@@ -30,7 +38,19 @@ const modes=[
 export const catalog=modes.map(([id,name,icon,tone,headline,rules,settings])=>({id,name,icon,tone,headline,rules,settings}))
 export const gameName=id=>catalog.find(x=>x.id===id)
 export const trackGame=id=>['race','relay','radar'].includes(id)
-export const teamGame=id=>['relay','radar','echo','swarm'].includes(id)
+export const teamGame=id=>['relay','radar','echo','swarm','paw','cake','vault'].includes(id)
+export const stageGame=id=>['echo','paw','cake','vault'].includes(id)
+export const spoonGames=['paw','cake','vault']
+export const partyCategory=(id,filter)=>filter==='team'?teamGame(id)||['lens','wires','spoons'].includes(id):filter==='score'?!teamGame(id):true
+export function partyNext(m){
+ const done=m.g.hats?.includes(19)?spoonGames:m.stamps||[]
+ const start=spoonGames.indexOf(m.selected)
+ for(let k=1;k<=spoonGames.length;k++){
+  const game=spoonGames[(start+k)%spoonGames.length]
+  if(!done.includes(game))return game
+ }
+ return ''
+}
 export function cleanChoice(mode,args={}){
  const out={}
  for(let [key,_,values]of gameName(mode)?.settings||[]){
@@ -39,11 +59,11 @@ export function cleanChoice(mode,args={}){
  }
  return out
 }
-const singleSetting={relay:'catch',hide:'rounds',lens:'pvp',echo:'plan',wires:'sync'}
+const singleSetting={relay:'catch',hide:'rounds',lens:'pvp',echo:'plan',wires:'sync',vault:'glass',spoons:'roster'}
 export const teamSetting=(mode,key)=>singleSetting[mode]===key
 export function forOne(mode,opt){
  const key=singleSetting[mode]
- if(key)opt[key]=0
+ if(key)opt[key]=mode==='spoons'?1:0
  return opt
 }
 export const trackFor=a=>getCourse(a.zone,a.opt.route||0,!!a.opt.reverse,!!(a.mode==='race'&&a.opt.hard))

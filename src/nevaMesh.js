@@ -74,6 +74,14 @@ export class Panorama{
  // atlas or project perpendicular to a cardinal axis for seamless corners.
  quad(m,c,a,b,d,e,uv=null,ao=null){
   const t=this.piece(m),n=cross(a,b,e||d)
+  // A shaped cornice can terminate in a single point. If one edge has
+  // collapsed, take the normal from the triangle that still has area.
+  if(!(n[0]||n[1]||n[2])){
+   if(!e)return this
+   cross(a,b,d)
+   if(!(n[0]||n[1]||n[2]))cross(a,d,e)
+   if(!(n[0]||n[1]||n[2]))return this
+  }
   const k=t.pos.length/3
   const rep=m.userData.metres||1
   const dim=Math.abs(n[1])>.609?1:Math.abs(n[0])>.703?0:2

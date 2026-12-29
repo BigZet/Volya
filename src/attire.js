@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {prizeHat} from './prizeHats'
 import {V,PI,TAU,rng,mat,flat,group,grid,mesh,oval,rod,pipe,box,cyl,ring,lathe,tex,canvasTex,pack,dispose} from './geo'
 
 const {sin,cos,pow,abs,max,min,sqrt}=Math
@@ -465,7 +466,9 @@ export function modelHat(n){
   case 16:frog(o,pal);break
   case 17:croissant(o,pal);break
  }
+ const animate=n>=18?prizeHat(o,n,pal,{weave,line,peak,profile}):null
  pack(o)
+ animate?.()
  return o
 }
 const fit=[

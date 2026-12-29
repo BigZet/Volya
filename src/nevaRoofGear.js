@@ -135,7 +135,8 @@ function foodGarden(w,m,q,kit,h,index){
  const {l,b,r,f,h:y,cx,cz,width,depth}=h
  const e=new Panorama()
  const size=1+(index%3)*.061
- for(let j=0;j<2;j++){
+ const home=Math.abs(cx-21.1395)<.055&&Math.abs(cz-81.6145)<.065
+ for(let j=0;j<(home?1:2);j++){
   for(let i=0;i<3;i++){
    const x=l+2.092+i*2.148,z=b+1.882+j*2.516
    if(x>r-2.937||z>f-4.117)continue
@@ -143,11 +144,11 @@ function foodGarden(w,m,q,kit,h,index){
    if(i===0||j===1)kit.asset('Tomato',x-.246,y+.486,z,1.724,.789,0xfff2d5,false,false)
   }
  }
- kit.asset('Alley',r-1.448,y,cz,-PI*.5,1)
+ if(!home)kit.asset('Alley',r-1.448,y,cz,-PI*.5,1)
  kit.asset('Satellite',r-1.732,y,b+1.837,.784,1.301)
- kit.asset('Hatch',l+1.73,y,f-1.345,-PI*.5)
+ kit.asset('Hatch',l+(home?.761:1.73),y,f-1.345,-PI*.5)
  if(width>10.221)kit.asset('Bench',cx,y,f-1.693,PI,.982,0xd89860)
- kit.asset('Aspidistra',cx+1.811,y,f-1.463,.692,size)
+ kit.asset('Aspidistra',home?r-.884:cx+1.811,y,f-1.463,.692,size)
  rails(w,m,q,cx,y,f-.169,0,width-.842)
  rails(w,m,q,r-.169,y,cz,PI*.5,depth-.76)
 }

@@ -1,6 +1,22 @@
+import {releasePhase} from './wingPulse'
+import {wakeFrom} from './current'
+import {steadyEyes,followBird,flightLens} from './chase'
+import {readPlane} from './supportPlane'
+import {brakeForClearance,strike} from './opticalBrake'
+import {beginAir,readAir,readStroke} from './airSense'
+import {indexAirspace,localTo} from './airspace'
+import {reachSpace} from './wingClearance'
+import {grasp} from './climbing'
+import {roofMotion,attachRoof,hanging,releaseRoof} from './ceiling'
+import {chargeHop,bounding,cancelHop} from './bound'
+import {flyFigure} from './stunts'
 import {paceWing} from './wingLine'
-import {rails,seatStep,freeSpace} from './landing'
-import {neutral,integrate,jump,land} from './air'
+import {pullCable} from './towPhysics'
+import {alongBranch,seatStep,catchBranch} from './landing'
+import {readFeet,windUp,prepareLeap,releaseGrip} from './locomotion'
+import {planApproach,approachPoint,thickness} from './flare'
+import {neutral,jump,land} from './air'
+import {runWater,touchSurface} from './skim'
 import * as T from 'three'
 import {V,mix} from './geo'
 import {birds,cage,clamp,home,startPositions,rings,vortex} from './shared'
@@ -29,7 +45,8 @@ export function cast(boxes,limits,p,v,cap=1e4,radius=0){
    if(d>eps)nearest=Math.min(nearest,(limits[a+3]-radius-q)/d)
    if(d<-eps)nearest=Math.min(nearest,(limits[a]+radius-q)/d)
  }
- for(let box of boxes){
+ const extent=Math.max(Math.abs(v.x),Math.abs(v.z))*nearest+radius
+ for(let box of localTo(boxes,p,extent)){
   let min=0,max=nearest
   for(let a=0;a<3;a++){
     const q=p[axes[a]],d=v[axes[a]],l=box[a]-radius,h=box[a+3]+radius
@@ -56,25 +73,32 @@ export class Flight{
   this.aimAssist=V();this.center=null;this.breath=0
  }
  attach(s){
-   this.boxes=this.zone?this.world.boxes:[...this.world.boxes,...cageBox,s.open?openDoor:door,...(s.window?[]:[glazing])]
+   this.doorOpen=!!s.open;this.skylight=!!s.skylight
+   this.boxes=this.zone?this.world.boxes:[...(s.skylight?this.world.boxes.filter(b=>!b.lid):this.world.boxes),...cageBox,s.open?openDoor:door,...(s.window?[]:[glazing])]
    this.cameraBoxes=this.zone?this.boxes:[...this.boxes,wall(-.588,1.873,2.689,.19,1.13,.19),wall(.65,1.671,3.641,.156,.78,.121),wall(-.651,1.177,2.732,.297,.29,.306),wall(.68,1.153,2.88,.274,.221,.279)]
+   this.innerCam=this.zone?null:this.cameraBoxes.filter(b=>b!==cageBox[0]&&b!==cageBox[1]&&b!==cageBox[2])
    this.rails=null
    this.extraBoxes=this.world.cameraBoxes||[]
+   const margin=this.zone?3.7:1.55
+   indexAirspace(this.boxes,margin)
+   indexAirspace(this.cameraBoxes,margin)
+   if(this.innerCam)indexAirspace(this.innerCam,margin)
+   indexAirspace(this.extraBoxes,margin)
    // A perch catches descending feet. It is too slender to act as a ceiling
    // for the entire bird: it can be stepped over or flown up past.
    this.rods=new Set(this.boxes.filter(b=>b.perch||!this.zone&&Math.abs((b[2]+b[5])*.5-3.38)<.004&&Math.abs(b[4]-1.52)<.003||!this.zone&&Math.abs((b[2]+b[5])*.5-2.675)<.004&&Math.abs(b[4]-1.321)<.003))
  }
  get height(){return heights[this.b]}
- get viewHeight(){return this.height*(this.fly?.716:.846)}
+ get viewHeight(){return this.height*(this.eyeScale??(this.fly?.716:.846))}
  get caged(){
   const p=this.p
   return !this.zone&&Math.abs(p.x)<1.03&&p.y>.8&&p.y<2.62&&p.z>2.275&&p.z<4.015
  }
  get headingVector(){let t=this.yaw,a=this.pitch;return V(-Math.sin(t)*Math.cos(a),Math.sin(a),-Math.cos(t)*Math.cos(a))}
- below(){
-  const {x,y,z}=this.p
+ below(pos=this.p){
+  const {x,y,z}=pos
   let alt=Math.max(this.limits[1],this.world.terrain?.(x,z)??-100)
-  for(let q of this.boxes){
+  for(let q of localTo(this.boxes,pos,.14)){
    if(q[4]>y+.007||q[4]<=alt)continue
    const near=this.rods.has(q)?.129:r
    if(x+r>q[0]+eps&&x-r<q[3]-eps&&z+near>q[2]+eps&&z-near<q[5]-eps)alt=q[4]
@@ -84,7 +108,7 @@ export class Flight{
  reset(p){
   this.p.fromArray(p||startPositions[this.zone]);this.v.set(0,0,0);this.heading=this.yaw=this.pitch=this.lean=this.land=0
   this.energy=1;this.rise=this.dash=this.bounce=this.flaps=this.glide=this.feathers=0;this.arm=.46
-  this.seat=this.dock=this.perched=null;this.ignoreSeat=.12;neutral(this);this.center=null;this.ground=this.below();this.fly=this.p.y>this.ground+.08
+  this.seat=this.dock=this.perched=null;this.ignoreSeat=.12;this.center=null;this.ground=this.below();this.fly=this.p.y>this.ground+.08;neutral(this)
  }
  look(x,y){
   if(this.freeAim){this.orbit=wrap(this.orbit-x);this.orbitPitch=clamp(this.orbitPitch-y,-1.23-this.pitch,1.23-this.pitch);return}
@@ -97,7 +121,8 @@ export class Flight{
   const key=axes[a],h=this.height*(this.fly?.859:1),pd=p[key]
   const lo=a===1?0:r,hi=a===1?h:r
   let target=clamp(pd+d,limits[a]+lo,limits[a+3]-hi)
-  for(let b of this.boxes){
+  let contact=null
+  for(let b of localTo(this.boxes,p,.14+(a===1?0:Math.abs(d)))){
     const rod=this.rods.has(b)
     if(rod&&(a!==1||d>=0))continue
     const depth=rod?.129:r
@@ -107,19 +132,20 @@ export class Flight{
     const next=d>0?b[a]-hi:b[a+3]+lo
     if((d>0&&pd<=next+eps&&target>next)||(d<0&&pd>=next-eps&&target<next)){
      if(a!==1&&!this.fly&&b[4]-p.y<.046&&b[4]-p.y>eps){p.y=b[4];continue}
-     target=next
+     target=next;contact=b
     }
   }
   if(Math.abs(target-pd-d)>.00001){
    if(a===1&&d<0){
-    if(this.fly)for(const pole of this.rods)if(Math.abs(target-pole[4])<.001){this.perched=pole;break}
+    if(this.fly)this.perched=this.rods.has(contact)?contact:null
     land(this,target)
    }
-   else v[key]=0
+   else{const speed=v[key];v[key]=0;strike(this,a,speed)}
   }
   p[key]=target
  }
  skill(mode){
+   if(hanging(this)&&['rise','dash'].includes(mode))releaseRoof(this)
    if(this.seat&&['rise','dash'].includes(mode))this.unseat()
    if(mode==='dash'){
     this.dash=.34;this.fly=true
@@ -134,73 +160,171 @@ export class Flight{
   this.ignoreSeat=.442
   if(kick)this.takeoff()
  }
- takeoff(){this.unseat();jump(this)}
+ takeoff(inherit){
+  this.unseat()
+  if(inherit&&!this.fly){
+   // A moving deck contributes its velocity exactly once. Its departure
+   // stance has already played through to the catch, just like a rail.
+   releaseGrip(this,0,releasePhase)
+   this.drive.phase=2*Math.PI*releasePhase
+   this.drive.rate=0
+  }else jump(this)
+  if(inherit){
+   this.v.x+=clamp(inherit.x||0,-38,38);this.v.y+=clamp(inherit.y||0,-19,19);this.v.z+=clamp(inherit.z||0,-38,38)
+   this.inherit=.55;this.pushTime=.213;this.drive.push=1;this.ignoreSeat=.413
+  }
+ }
+ hop(){return chargeHop(this)}
  flap(){
-  this.dock=null
-  if(!this.fly)this.takeoff()
-  this.queued=true
+  if(hanging(this)){releaseRoof(this,true);return}
+  if(this.bound)cancelHop(this)
+  if(this.dock&&this.goAround())return
+  if(this.launching||this.queued){
+   // Keep one early tap for the next recovery without letting long
+   // inputs pay for a cascade of strokes after the key is released.
+   if(this.control<=0){this.buffered=1;this.control=.058}
+   return
+  }
+  if(!this.fly){prepareLeap(this);this.control=.05;return}
+  this.queued=true;this.control=.051
  }
  settle(place,yaw=null,choice=null){
+  if(this.bound||hanging(this)||this.fallingOff>0)return false
+  if(choice?.ceiling)yaw=choice.facing
   const to=V(...place)
-  const distance=this.p.distanceTo(to)
-  if(distance>(choice?(this.zone?11.46:3.94):this.zone?3.38:1.85))return false
-  if(distance<.039&&this.fly===false)return true
-  this.unseat()
-  let rise=clamp(distance*.149,.037,this.zone?.61:.257)
-  const duration=clamp(.187+distance*(this.zone?.111:.301),.235,.92)
-  const margin=Math.max(0,this.limits[4]-Math.max(this.p.y,to.y)-this.height-.016)
-  rise=Math.min(margin,rise)
-  const from=this.p.clone()
-  // Test the arc at body height, then flatten it under low ceilings.
-  if(choice){
-   let pos=V()
-   for(let pass=0;pass<2;pass++){
-    let clear=true
-    for(let j=1;j<=14;j++){
-     let u=j/14;pos.lerpVectors(from,to,u);pos.y+=rise*Math.sin(Math.PI*u)
-     if(!freeSpace(this,pos)){clear=false;break}
-    }
-    if(clear)break
-    if(pass)return false
-    rise=0
-   }
+  const d=planApproach(this,to,yaw,choice)
+  if(!d)return false
+  if(d.distance<.039&&!this.fly&&!choice?.line&&!choice?.cling&&!choice?.ceiling)return true
+  // A directed hop starts on the old support. Keep the claws attached
+  // until the crouch has finished, even when Z was only tapped.
+  if(!this.fly&&d.distance>.083){
+   prepareLeap(this)
+   d.crouch=true
+   d.phase=0
+  }else{
+   this.unseat()
+   this.perched=null
+   this.fly=true
   }
-  this.dock={from,to,yaw,time:0,angle:this.yaw,choice,duration,rise,speed:this.speed}
-  this.queued=this.walk=false
-  this.fly=true
+  this.dock=d
+  this.figure=null
+  this.queued=this.walk=this.fast=false;this.buffered=0
+  this.surf=this.skipRise=0
   this.stroke=-1
-  this.v.set(0,0,0)
   this.dash=this.rise=0
   return true
+ }
+ goAround(){
+  const d=this.dock,a=this.drive
+  if(d.crouch){this.dock=null;return true}
+  // Once the toes are fully extended, finish the last few centimetres
+  // and rebound on the existing downstroke. Clearing the target here
+  // used to send the feet and wing straight through a thin rail.
+  const final=d.choice?.line&&!d.choice?.cling&&!d.choice?.ceiling
+  if(final){
+   const remaining=d.duration-d.time
+   const gap=this.p.y-d.to.y
+   const distance=Math.hypot(this.p.x-d.to.x,this.p.z-d.to.z)
+   // Predict contact while the hand is still returning. At indoor
+   // speeds a late, short hop is committed earlier than a fast pass.
+   const recovery=this.zone===1?.136:this.zone===2?.184:.246
+   const catchable=gap>=-.016&&gap+this.v.y*remaining-2.86*remaining*remaining<.043
+   const close=distance<(this.zone?.996:.674)&&remaining<recovery&&remaining<d.duration*.526
+   if(remaining<=Math.min(.098,d.duration*.392)||close&&catchable){
+    d.relaunch=true;this.control=.051
+    return true
+   }
+  }
+  this.dock=null;this.grace=.164;this.ignoreSeat=.397
+  this.toeReach=a.reach
+  this.nextPredict=0
+  if(a.rate>1&&this.fly){
+   const phase=a.phase/(2*Math.PI)
+   if(phase<.463){
+    this.releaseStroke=phase
+    this.wings.port.arc=this.wings.starboard.arc=phase
+   }else{
+    // Finish the recovery before spending the new tap. Never rewind
+    // the wing to the start in the middle of a loaded stroke.
+    this.stroke=phase;this.period=this.duration=clamp(2*Math.PI/a.rate,.15,.371)
+    this.effort=.85;this.firstPulse=this.overrun=0
+    this.pulse=null
+    this.wings.port.arc=this.wings.starboard.arc=phase
+   }
+  }
+  return false
  }
  glideToPerch(dt,keys){
   const d=this.dock
   if(!d)return false
-  if(keys.up||!d.choice&&(keys.down||keys.forward||keys.right)){this.dock=null;return false}
-  d.time+=dt
+  if(keys.up&&!d.relaunch){
+   if(!this.goAround()){this.queued=true;return false}
+  }else if(!d.choice&&(keys.down||keys.forward||keys.right)){
+   this.dock=null;this.drive.reach=0;return false
+  }
+  const elapsed=Math.min(dt,d.duration-d.time)
+  d.time+=elapsed
   const t=clamp(d.time/d.duration,0,1)
-  const easeOut=t*(1.376-.376*t)
-  const u=1-(1-easeOut)**1.206
   const before=this.p.clone()
-  this.p.lerpVectors(d.from,d.to,u)
-  this.p.y+=d.rise*Math.sin(Math.PI*u)
-  if(d.yaw!=null)this.yaw=this.heading=wrap(d.angle+wrap(d.yaw-d.angle)*u)
-  this.lean*=.931;this.glide=.028;this.fly=true
-  this.land=T.MathUtils.smoothstep(t,.355,.91)
-  this.drive.phase=(t-.092)*Math.PI*3.83+.595;this.drive.rate=3.83*Math.PI/d.duration
-  this.drive.span=1
-  this.drive.path=clamp((this.p.y-before.y)/dt*.32,-.56,.49)
-  this.drive.look=0;this.drive.brake=this.land
-  this.v.subVectors(this.p,before).divideScalar(dt)
-  this.speed=Math.hypot(this.v.x,this.v.z);this.drive.cruise=this.speed/Math.max(this.zone?6:1.2,this.cruise)
+  approachPoint(d,t,this.p)
+  const oldCourse=Math.atan2(-this.v.x,-this.v.z)
+  this.v.subVectors(this.p,before).divideScalar(Math.max(elapsed,.00001))
+  this.speed=Math.hypot(this.v.x,this.v.z)
+  const flare=T.MathUtils.smoothstep(t,.29,.93)
+  if(d.yaw!=null)this.heading=toward(this.heading,d.yaw,9.3,dt)
+  else{
+   const course=this.speed>.07?Math.atan2(-this.v.x,-this.v.z):this.heading
+   const goal=d.face=d.choice?.cling?.yaw??(d.choice?.line?alongBranch(d.choice.line,this.yaw,d.face):this.yaw)
+   const target=toward(course,goal,1,flare*5)
+   this.heading=wrap(this.heading+clamp(wrap(target-this.heading)*(1-Math.exp(-12.8*dt)),-dt*9.21,dt*9.21))
+  }
+  const arc=wrap(Math.atan2(-this.v.x,-this.v.z)-oldCourse)/Math.max(dt,.00001)
+  const bank=d.entry?clamp(-Math.atan2(arc*this.speed,this.zone?16:6),-.54,.54)*(1-flare):0
+  this.lean=damp(this.lean,bank,11+flare*14,dt)
+  this.glide=damp(this.glide,.018,d.entry?19:31,dt)
+  this.tuck=damp(this.tuck,0,18,dt);this.pitchEffort=damp(this.pitchEffort,0,14,dt)
+  this.fly=true;this.land=this.flare=flare
+  const a=this.drive
+  const w=2*Math.PI*d.cycles
+  const begin=clamp(d.startRate*d.duration/w,.56,1.63),end=.734
+  const u=t*(begin+t*(3-2*begin-end+t*(begin+end-2)))
+  a.phase=(d.phase+w*u)%(2*Math.PI)
+  a.rate=w*(begin+t*(6-4*begin-2*end+3*t*(begin+end-2)))/d.duration
+  a.span=d.span
+  a.path=damp(a.path,clamp(Math.atan2(this.v.y,Math.max(this.speed,.636)),-.62,.48)*(1-flare*.78),13,dt)
+  a.look=clamp(wrap(this.yaw-this.heading+this.orbit),-1.09,1.09)
+  a.brake=this.land;a.impact=0
+  a.reach=T.MathUtils.smoothstep(d.time,d.duration-Math.min(.263,d.duration*.8),d.duration-.027)
+  a.supportRadius=thickness(d.choice?.line)
+  if(d.choice?.toes)a.reach=Math.max(a.reach,.69+.31*flare)
+  if(d.choice?.ceiling){
+   a.invert=T.MathUtils.smoothstep(t,.145,.934)
+   a.reach=a.invert;a.span=.77-.41*a.invert
+   a.climb=0;a.gripDistance=.005;a.supportRadius=.005
+  }
+  if(d.choice?.cling){
+   a.climb=T.MathUtils.smoothstep(t,.39,.977)
+   a.gripDistance=d.choice.grip
+  }
+  a.cruise=this.speed/Math.max(this.zone?6:1.2,this.cruise)
   this.ground=this.below()
   if(t>=1){
    this.p.copy(d.to)
    land(this,d.to.y)
-   this.seat=d.choice?.line?{...d.choice,time:0,released:false}:null
-   this.dock=null;this.land=0;this.drive.phase=0
+   a.impact=Math.max(a.impact,.217+.348*clamp(d.speed/(this.zone?14:3),0,1))
+   this.seat=d.choice?.line||d.choice?.cling?{...d.choice,time:0,released:false,facing:d.face}:null
+   this.dock=null;this.land=0;a.reach=Number(!!this.seat)
    this.v.set(0,0,0)
-   if(this.seat){this.ground=this.p.y;this.on('seat',this.seat.label)}
+   if(d.relaunch){
+    this.unseat()
+    this.ignoreSeat=.418
+    this.toeReach=a.reach=1
+    this.wasHeld=!!keys.up
+    releaseGrip(this,keys.forward||0,clamp(a.phase/(2*Math.PI),.173,.382))
+    this.control=.062
+   }else if(d.choice?.ceiling)attachRoof(this,d.choice)
+   else if(this.seat?.cling)grasp(this,this.seat)
+   else if(this.seat){this.ground=this.p.y;this.on('seat',this.seat.label)}
   }
   return true
  }
@@ -222,6 +346,7 @@ export class Flight{
     leader=mate;best=along
    }
   }
+  wakeFrom(this,leader,best,dt)
   if(leader){
    this.draft=.46;this.leader=leader.name
    this.wakeSpeed=leader.motion.cruise*birds[leader.bird].speed/birds[this.b].speed
@@ -229,18 +354,7 @@ export class Flight{
   this.slipstream=damp(this.slipstream,this.draft>0?1:0,5,dt)
   if(this.draft<=0)this.leader=''
  }
- shoulders(dt){
-  const a=this.drive
-  if(!this.fly){this.room=1;return}
-  const origin=this.p.clone().add(V(0,this.height*.492,0))
-  const axis=V(Math.cos(this.heading),0,-Math.sin(this.heading))
-  const wide=[.528,.341,.214,.391,.498,.232][this.b]
-  let gap=Math.min(cast(this.boxes,this.limits,origin,axis,wide),cast(this.boxes,this.limits,origin,axis.negate(),wide))
-  const ceiling=cast(this.boxes,this.limits,origin,V(0,1,0),wide)
-  const room=clamp(Math.min(gap,ceiling*1.64)/wide,.483,1)
-  this.room=damp(this.room??1,room,room<this.room?20:8,dt)
-  a.span=Math.min(a.span,this.room)
- }
+ shoulders(dt){reachSpace(this,dt)}
  // While aimed through an open door the bird levels off before the
  // lintel. Divert excess lift into forward motion. The feet and wings still
  // have to clear the physical gap, and the player can always turn away.
@@ -270,12 +384,27 @@ export class Flight{
   if(d>-.055&&p.y<1.191&&p.y>1.11&&v.y<0)v.y=Math.max(-.592,(1.125-p.y)*3.7)
  }
  stepPhysics(dt,keys,s){
+  if(!(dt>0))return
+  const {x,y,z}=this.p,old=this.heading,air=this.fly
+  this.bumpWait=Math.max(0,(this.bumpWait||0)-dt)
+  beginAir(this,dt,s)
+  readStroke(this,dt,keys)
+  if(!roofMotion(this,dt,keys)&&!bounding(this,dt,keys)&&!windUp(this,dt,keys))this.travel(dt,keys,s)
+  readFeet(this,dt,x,y,z,old,air)
+  readAir(this,dt)
+  readPlane(this)
+ }
+ travel(dt,keys,s){
   const {p,v,zone}=this
   this.ignoreSeat=Math.max(0,(this.ignoreSeat||0)-dt)
-  if(this.glideToPerch(dt,keys)||seatStep(this,dt,keys))return
-  integrate(this,dt,keys,s)
+  catchBranch(this,dt,keys)
+  if(this.glideToPerch(dt,keys)||seatStep(this,dt,keys)){flyFigure(this,dt);return}
+  runWater(this,dt,this.figure?{...keys,up:0,down:0,assist:2}:keys,s)
+  flyFigure(this,dt)
   if(keys.line)paceWing(this,dt,keys.line)
+  if(keys.tow)pullCable(this,dt,keys.tow)
   if(!zone&&s.open)this.doorway(dt,keys)
+  brakeForClearance(this,dt,keys)
   const stride=v.length()*dt,sub=Math.max(1,Math.ceil(stride/(zone?.178:.038)))
   for(let j=0;j<sub;j++){
    this.moveAxis(0,v.x*dt/sub);this.moveAxis(2,v.z*dt/sub);this.moveAxis(1,v.y*dt/sub)
@@ -285,24 +414,22 @@ export class Flight{
      if(this.fly&&v.y<=0&&!this.world.waterAt?.(p.x,p.z))land(this,base)
      p.y=base;v.y=Math.max(0,v.y)
     }
-    if(p.y<=this.world.waterLevel+.047&&this.world.waterAt?.(p.x,p.z)&&!this.bounce){
-     this.bounce=.353;this.fly=true;this.flaps=.31;this.rise=this.dash=0
-     p.y=this.world.waterLevel+.05;v.y=zone===1?6.75:4.66
-     this.on('water')
-    }
+    if(p.y<=this.world.waterLevel+.047&&this.world.waterAt?.(p.x,p.z)&&!this.bounce&&!this.surf&&!this.skipRise)touchSurface(this,keys)
    }
   }
   if(!this.fly&&!this.walk&&!this.perched){
-   for(let pole of this.rods)if(Math.abs(p.y-pole[4])<.003&&p.x>pole[0]-.034&&p.x<pole[3]+.034&&Math.abs(p.z-(pole[2]+pole[5])*.5)<.222)this.perched=pole
+   for(let pole of this.rods)if(Math.abs(p.y-pole[4])<.003&&p.x>pole[0]-.034&&p.x<pole[3]+.034&&p.z>=pole[2]-.126&&p.z<=pole[5]+.126){this.perched=pole;break}
   }
   if(this.perched){
    let b=this.perched
-   if(this.fly||this.walk||Math.abs(p.y-b[4])>.003)this.perched=null
+   if(this.fly||this.walk||Math.abs(p.y-b[4])>.003||p.x<b[0]-.065||p.x>b[3]+.065||p.z<b[2]-.13||p.z>b[5]+.13)this.perched=null
    else p.z=damp(p.z,(b[2]+b[5])*.5,13,dt)
   }
   this.ground=this.below()
   const above=p.y-this.ground
   this.land=this.fly?this.flare:0
+  this.drive.reach=this.surf?1:this.fly?this.flare:Number(!!this.perched)
+  this.drive.supportRadius=this.perched&&!this.perched.id?clamp((this.perched[4]-this.perched[1])*.5||.023,.008,.072):0
   if(this.fly&&!this.dash&&!this.flaps&&!keys.up&&!this.queued&&!this.grace&&above<.014&&v.y<-.029&&!this.world.waterAt?.(p.x,p.z))land(this,this.ground)
   if(!this.zone&&!s.open){
     p.x=clamp(p.x,-.866,.866);p.y=clamp(p.y,.94,2.618-this.height*.857);p.z=clamp(p.z,2.435,3.866)
@@ -316,14 +443,21 @@ export class Flight{
  packet(){
   const p=this.p,{phase,rate,path,look,brake,impact,cruise,span}=this.drive
   return {t:'move',zone:this.zone,a:[p.x,p.y,p.z,this.heading,this.pitch,this.flags].map(v=>Math.round(v*10000)*.0001),
-    motion:[phase,rate,path,look,brake,impact,cruise,span,this.lean,this.land,this.glide,this.drive.across??0,this.drive.along??1,this.drive.strideSpeed??19,Number(!!this.perched?.id)].map(v=>Math.round(v*1000)/1000)}
+    motion:[phase,rate,path,look,brake,impact,cruise,span,this.lean,this.land,this.glide,this.drive.across??0,this.drive.along??1,this.drive.strideSpeed??19,Number(!!this.perched?.id),this.drive.reach||0,this.drive.supportRadius||0,
+     this.drive.groundSpeed,this.drive.verticalSpeed,this.drive.clearance,this.drive.launch,this.drive.push,this.drive.yawSpeed,this.drive.surf,this.drive.stride,this.drive.landingTime,
+     this.drive.climb,this.drive.grabPhase,this.drive.grabX,this.drive.grabY,this.drive.gripDistance,this.drive.twist,this.drive.candle,this.drive.leftRoom??1,this.drive.rightRoom??1,this.drive.invert??0,this.drive.hopTime??-1,
+     this.drive.pressure,this.drive.incidence,this.drive.slip,this.drive.power,this.drive.load,
+     this.drive.grade,this.drive.rodYaw,this.drive.groundRoll,this.drive.groundPitch,this.drive.lip,this.drive.lipYaw,
+     this.drive.strokeForce,this.drive.recoil,this.drive.windHead,this.drive.windCross,this.drive.upflow,
+     this.drive.leftLoad,this.drive.rightLoad,this.drive.leftDrag,this.drive.rightDrag,this.drive.leftLag,this.drive.rightLag].map(v=>Math.round(v*1000)/1000)}
  }
  frontCamera(cam,dt,prefs,t,bob,radius){
   // Camera only. The bird and its controls stay on their original bearing.
   const h=this.height,focus=this.p.clone()
-  focus.y+=h*(this.fly?.544:.555)+bob+(this.hat?.015:0)
+  const hanging=this.drive.invert||0
+  focus.y+=h*(this.fly?.544:.555)+bob-.488*(this.headMotion?.chest||0)+(this.hat?.015:0)+hanging*(.053-.107*h)
   const sin=Math.sin(t),cos=Math.cos(t)
-  const pitch=clamp(.17+this.pitch*.6+this.orbitPitch,-.91,1.30)
+  const pitch=clamp(mix(.17+this.pitch*.6,-.251-this.pitch*.37,hanging)+this.orbitPitch,-1.25,1.30)
   const size=this.fly?Math.max(2.74,4.46/Math.max(.85,cam.aspect)):2.02
   const length=Math.max(.355,h*size*radius)
   const out=V()
@@ -348,9 +482,18 @@ export class Flight{
     const lift=Math.acos(clamp(space*Math.cos(pitch)/near*.98,0,1))
     const raised=clearance(lift)
     if(raised>space){angle=lift;space=raised}
-    else clearance(angle)
+    if(space<near||hanging>.22){
+     // Use the free volume below a branch or the roof of the cage.
+     // Keep the azimuth fixed, even with the back against a corner.
+     for(const a of [-lift,-1.255,-1.431]){
+      const down=clearance(a)
+      if(down>space+.013){angle=a;space=down}
+      if(space>=near)break
+     }
+    }
+    clearance(angle)
   }
-  if(this.frontAngle!=null&&angle<this.frontAngle){
+  if(this.frontAngle!=null&&Math.abs(angle-this.frontAngle)>.0005){
     const eased=damp(this.frontAngle,angle,11,dt)
     const room=clearance(eased)
     if(room>=Math.min(near,space)*.94){angle=eased;space=room}
@@ -365,65 +508,32 @@ export class Flight{
   cam.updateProjectionMatrix();cam.updateMatrixWorld()
  }
  camera(cam,dt,prefs,hittime=1,soft=1){
-  const q=this.p,close=this.caged
+  const q=this.p
   if(!this.freeAim){
     this.orbit=toward(this.orbit,0,11,dt)
     this.orbitPitch=damp(this.orbitPitch,0,11,dt)
   }
   const a=clamp(this.pitch+this.orbitPitch,-1.489,1.489),t=this.yaw+this.orbit
-  const h=this.viewHeight
+  const head=steadyEyes(this,dt,prefs.sway),h=this.viewHeight
   const peck=hittime<=.351?Math.sin(Math.PI*clamp(hittime/.351,0,1))**2:0
-  const bob=prefs.sway?(this.walk?Math.abs(Math.sin(this.step))*.0031:this.fly?-.00164*Math.sin(this.drive.phase)*(1-this.glide):.00075*Math.sin(this.breath*3.52)):0
-  this.breath+=dt
-  let origin=V(q.x,q.y+h+bob,q.z),subj=prefs.cam===1
-  const dash=this.fly?Math.max(this.dash*16,clamp(this.speed/Math.max(.7,this.cruise)-.71,0,1.33)*5.5):0
-  const shift=prefs.sway?dash:0
   const view=V(-Math.sin(t)*Math.cos(a),Math.sin(a),-Math.cos(t)*Math.cos(a))
   const radius=clamp((prefs.zoom??100)/100,.56,1.86)
-  if(prefs.cam===2)return this.frontCamera(cam,dt,prefs,t,bob,radius)
+  if(this.world.cageCutaway)this.world.cageCutaway.value=0
+  if(prefs.cam===2)return this.frontCamera(cam,dt,prefs,t,head.bob,radius)
   this.frontAngle=this.frontArm=null
-  const frames=[1.068,.878,.696,.937,1.037,.927]
-  const tracking=this.fly?.991+clamp(this.speed/(this.cruise||12),.15,1.64)*.04:.957
-  const requested=(close?.786:[1.018,1.096,1.071][this.zone])*radius*tracking*(this.pairZoom?1.576:frames[this.b])
-  this.camDistance=damp(this.camDistance||requested,requested,10,dt)
-  if(subj){
-   // Offset along camera up so the avatar stays below the reticle even
-   // looking steeply down. Start all camera rays on the bird's side of walls.
-   const up=V(Math.sin(a)*Math.sin(t),Math.cos(a),Math.sin(a)*Math.cos(t))
-   const cap=this.hat?this.height*([0,.136,.077,.093,.081,.142,.097,.079,.122,.148,.217,.121,.172,.104,.138,.118,.121,.162][this.hat]??.119):0
-   this.liftCam=damp(this.liftCam??Number(this.fly),Number(this.fly),13,dt)
-   const ownRise=this.height*(.231-.094*this.liftCam)+.037+cap
-   const offset=(ownRise+Math.min(.066,this.camDistance*.048))*clamp(radius,.86,1.12)*clamp(this.arm/.551,.724,1)
-   origin.y-=this.height*(.089-.019*this.liftCam)
-   const height=cast(this.cameraBoxes,this.limits,origin,up,offset,.026)
-   origin.addScaledVector(up,height)
-   origin.y=clamp(origin.y,this.limits[1]+.028,this.limits[4]-.032)
-   const aft=view.clone().negate()
-   let max=cast(this.cameraBoxes,this.limits,origin,aft,this.camDistance,.059)
-   if(this.extraBoxes.length)max=cast(this.extraBoxes,this.limits,origin,aft,max,.045)
-   if(this.world.terrain){
-    // Keep the boom on the near side of hills and waterfall cliffs.
-    for(let n=.154;n<max+.1;n+=.139){
-     let k=Math.min(n,max),floor=this.world.terrain(origin.x+aft.x*k,origin.z+aft.z*k)
-     if(origin.y+aft.y*k<floor+.076){max=Math.max(.04,k-.135);break}
-    }
-   }
-   this.arm=Math.min(max,damp(this.arm,max,8.4,dt))
-   const tooNear=this.height*(this.occlude?1.436:1.153)
-   if(this.arm<Math.max(.253,tooNear)&&(!this.occlude||this.arm<.342))this.occlude=true
-   else if(this.arm>Math.max(.36,this.height*1.5))this.occlude=false
-   subj=!this.occlude
-   if(subj)cam.position.copy(origin).addScaledVector(view,-this.arm)
-  }
+  cam.fov=flightLens(this,dt,prefs)
+  const subj=prefs.cam===1&&followBird(this,cam,dt,prefs,t,a,head.bob,radius,view,cast)
   if(!subj){
-   origin.set(q.x,q.y+h+bob-peck*.02,q.z)
+   const origin=V(q.x,q.y+h+head.bob-peck*.02,q.z)
    this.occlude=!!prefs.cam
-   const push=cast(this.cameraBoxes,this.limits,origin,view,this.height*(this.fly?.295:.226),.024)
+   const beak=this.height*(.226+.069*this.liftBody)+head.thrust
+   const push=cast(this.cameraBoxes,this.limits,origin,view,beak,.024)
    cam.position.copy(origin).addScaledVector(view,push)
+   cam.position.x+=Math.cos(t)*head.side
+   cam.position.z-=Math.sin(t)*head.side
   }
-  const bank=prefs.sway?-this.lean*(subj?.097:.081):0
-  this.camBank=damp(this.camBank||0,bank,11,dt)
-  cam.fov=damp(cam.fov,prefs.fov+shift,6,dt)
+  const bank=prefs.sway?-this.lean*(subj?.119:.053)-head.gust*(subj?.894:.607):0
+  this.camBank=damp(this.camBank||0,bank,11.8,dt)
   cam.rotation.set(a-peck*(subj?.014:.061),t,this.camBank,'YXZ')
   cam.updateProjectionMatrix();cam.updateMatrixWorld()
   this.subject=subj

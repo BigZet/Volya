@@ -1,3 +1,4 @@
+import {meshFace} from './climbing'
 import * as T from 'three'
 import {ao,block,box,C,canvasTex,cyl,flat,glow,grid,group,imageTex,label,lathe,mat,mesh,mix,oval,pack,PI,pipe,plane,ring,rng,rod,stitch,TAU,tex,textured,tint,V} from './geo'
 import {bolt,books,capsule,china,circ,cloth,curved,disk,ease,edging,finishes,grain,metal,particles,profile,saturate,smooth,tapered,tile} from './details'
@@ -36,6 +37,9 @@ function post(g,w,m,x,z,top,base,r,rope){
   circ(g,x,y,z,r+.003,.006,m.antique,17)
  }
  w.hit(x,(base+top)*.5,z,r*1.721,h,r*1.721)
+ if(h>.499)for(const [nx,nz] of [[1,0],[0,1],[-1,0],[0,-1]]){
+  ;(w.climbFaces??=[]).push(meshFace(x+r*nx,z+r*nz,nx,nz,.124,base+.021,top-.095,'Когтеточка','rope'))
+ }
 }
 function pawPrint(g,x,y,z,r,col){
  let p=group(g,x,y,z)

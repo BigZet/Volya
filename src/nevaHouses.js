@@ -7,6 +7,7 @@ import {rail} from './nevaGround'
 import {joinery} from './nevaJoinery'
 import {facadeDetails} from './nevaPatina'
 import {tins,roofEdges} from './nevaMansards'
+import {carvedPanels,civicFront} from './nevaOrders'
 
 // Wall, rusticated base, carved stone, window frames and folded metal roof.
 // Muted yellow and mint façades sit on granite plinths above the Neva.
@@ -34,7 +35,9 @@ export function style(m,h){
  const red=['warehouse','factory','marketHall','depot','works','fire','garage'].includes(h.kind)||h.theme===9
  const classic=['palace','hotel','post','observatory','school'].includes(h.kind)
  const finish=red?(h.kind==='depot'||h.kind==='factory'?m.patch:m.red):m.masonry
- return {wall:red?0xffece0:wall,base,trim,row:red?3:row,tin,finish,red,classic,
+ // Chalk and lime scatter considerably more light than bare brick.
+ const chalk=C(wall).lerp(C(0xfff0d7),classic?.066:.029).multiplyScalar(classic?1.39:1.215)
+ return {wall:red?0xffece0:chalk,base,trim,row:red?3:row,tin,finish,red,classic,
   ground:red?m.red:h.theme%3===1||classic?m.masonry:m.limestone,
   first:red?WALK+4.13:WALK+(classic?4.403:3.944)}
 }
@@ -231,6 +234,11 @@ function facade(w,p,small,m,h,j,next){
  for(let k=0;k<floors;k++){
   let highFloor=k===0?s.first:s.first+k*story
   const first=k===0
+  if(first&&j===2&&h.museum&&h.roof==='mansard'){
+   // The exhibition entrance replaces the five ground-floor windows.
+   cornice(q,m,h,len,highFloor,false,s)
+   low=highFloor;continue
+  }
   if(first&&axis){
    groundGrocer(q,m,h,low,highFloor)
    cornice(q,m,h,len,highFloor,false,s)
@@ -325,6 +333,7 @@ function facade(w,p,small,m,h,j,next){
   let n=Math.round(len/.531)
   for(let i=0;i<n;i++)orn.box((i+.5)*len/n-len*.5,h.h-.373,.14,.191,.208,.176,m.trim,s.trim,31)
  }
+ civicFront(w,q,orn,m,h.panels,h,len,bays,j,story,full)
 }
 
 
@@ -335,6 +344,7 @@ function solid(w,x0,z0,x1,z1,y0,y1){
 function shell(w,p,m,h){
  const {cx,cz,l,r,b,f,width,depth,h:top,s,kind,arch}=h
  // Vertical city contacts stop motion before a player reaches roof terrain.
+ if(h.museum){solid(w,l,b,r,f,top-.24,top);return}
  if(kind==='grocer'){
   solid(w,l,b,r,f,6.832,top)
   solid(w,l,b,0,f,3.091,6.832)
@@ -466,7 +476,7 @@ function roof(w,p,details,m,h,next,roofs){
  if(w){
   const ax=across?Math.max(.3,w2*.5-.171):0,az=across?0:Math.max(.3,d2*.5-.171)
   w.perch([cx-ax,highY+.062,cz-az],[cx+ax,highY+.062,cz+az],'Конёк крыши')
-  if(h.arch||h.kind==='attic'){
+  if(h.arch||h.kind==='attic'||h.museum){
    // A building with a passage cannot use a single-valued ground field.
    let last=base
    for(let j=0;j<8;j++){
@@ -507,10 +517,13 @@ export function houses(w,m,plan=buildings){
  tins(m)
  if(w&&!w.vista){joinery(w,m);facadeDetails(w,m)}
  const blocks=new Map(),close=new Map(),roofs=[]
+ const panels=w&&!w.vista?carvedPanels(w):null
  const next=rng(1934)
  for(const data of plan){
   const h=shapeOf(data)
   h.data=data;h.plan=plan
+  h.museum=!!w?.museumOpen&&!w.vista&&h.kind==='palace'&&h.cx>40&&h.cz< -110
+  h.panels=panels
   h.s=style(m,h)
   h.arch=archData[h.kind]
   const p=district(blocks,h.cx,h.cz,w.vista?842:89),details=district(close,h.cx,h.cz,w.vista?842:59)
@@ -521,6 +534,7 @@ export function houses(w,m,plan=buildings){
  for(let p of blocks.values())p.flush(w.scene,{name:'Фасады и крыши'})
  for(let p of close.values())p.flush(w.scene,{name:'Лепнина и фальцы',w,distance:58,cast:false})
  overlayRoofs(w,roofs)
+ panels?.finish()
  w?.finishJoinery?.()
  w?.finishAging?.()
 }

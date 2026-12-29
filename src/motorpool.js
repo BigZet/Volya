@@ -2,7 +2,9 @@ import * as T from 'three'
 import {V,C,PI,TAU,mix,mesh,grid,stitch,box,mat,flat,ao,pack,label,rod,pipe,ring,group,plane,oval,cyl,tex,rng,canvasTex,textured,imageTex} from './geo'
 import {paints} from './routeMath'
 import {skate} from './nevaPlan'
+import {wheelRise} from './nevaSkateRules'
 import {passenger} from './avenue'
+import {redTram} from './nevaTram'
 import {loadCharacter} from './worldActors'
 
 const rubber=0x101417,skirt=0x1d252c,plate=0xcbd0d1,brass=0xc49847
@@ -522,12 +524,12 @@ function coachCab(g,decal,brass,steel,navy,dark,silver,rubber){
  }
 }
 
-function coachLights(parent,brake){
+function coachLights(parent,brake,indicators){
  const g=group(parent)
  const satin=color=>mat(color,.458,.264)
  const black=satin(0x0d1419),graphite=satin(0x19232e),gunmetal=satin(0x36434a)
  const mirror=mat(0xd7e0e2,.238,.618,{envMap:streetLighting(),envMapIntensity:1.633})
- const pearl=lamp(0xffefd2,.516),amber=lamp(0xdb7c1c,.197)
+ const pearl=lamp(0xffefd2,.516)
  const white=mat(0xb6c7d4,.196,.311)
  const ruby=satin(0x750915),red=satin(0x9f1218)
  const clear=satin(0xbdc6bf),bronze=satin(0x975320)
@@ -545,6 +547,7 @@ function coachLights(parent,brake){
  for(let j=-4;j<=4;j++)box(g,.146*j,.417,-5.08,.009,.109,.012,graphite)
  for(let side of [-1,1]){
   // Side repeater mounted in the small amber aperture beside each lamp.
+  const amber=indicators[side]
   box(g,side*.638,.672,-5.046,.125,.178,.023,graphite,.009,1)
   box(g,side*.638,.672,-5.062,.099,.157,.014,bronze,.006,1)
   for(let j=-3;j<=3;j++)box(g,side*.638,.672+j*.02,-5.07,.086,.013,.006,amber)
@@ -584,6 +587,7 @@ function coachLights(parent,brake){
   mesh(g,geo,m)
  }
  for(let s of [-1,1]){
+  const amber=indicators[s]
   band(s,1.095,.935,1,.007,graphite)
   band(s,1.096,.91,.89,.01,ruby)
   band(s,1.421,.128,.956,.013,bronze)
@@ -694,7 +698,7 @@ function coachFittings(parent){
 }
 
 // Rubber mirror stalks and thin daylight lamps conform to the three bonnets.
-function runningLights(g,name){
+function runningLights(g,name,indicators){
  const red=lamp(0xc71a12,.185),clear=mat(0xa9b0a2,.278,.206)
  if(name==='liner')return red
  const sedan=name==='sedan',hatch=name==='hatch'
@@ -711,6 +715,12 @@ function runningLights(g,name){
   let [x,py,pz]=tail[0]
   const dz=hatch?.021:sedan?.004:.003
   pipe(g,side([[x+.016,py-.045,pz+dz],[x+.106,py-.045,pz+dz-.008]]),.013,clear,3,8)
+  const lamp=indicators[sign]
+  pipe(g,side([[x+.125,py-.045,pz+dz-.011],[x+.234,py-.046,pz+dz-.025]]),.014,lamp,4,7)
+  const h=sedan?.703:hatch?.697:.638
+  const k=sedan?-2.163:hatch?-2.149:-2.189
+  pipe(g,side([[.765,h,k],[.795,h+.002,k+.018],[.821,h,k+.041]]),.013,lamp,5,7)
+  oval(g,sign*.91,y-.016,z-.021,.051,.009,.015,lamp,8)
   if(sedan){
    const silver=mat(0xaeb3b6,.262,.532)
    rod(g,[.58*sign,.688,2.225],[.817*sign,.684,2.21],.008,silver,7)
@@ -853,7 +863,7 @@ function press(name,brake){
 }
 function fleetMark(parent,name,i){
  const bus=name==='liner'
- const number=bus?'А 017 РА':'К '+[175,999,830,388,233,621,540,711,516][i]+' ОТ'
+ const number=bus?'А 017 РА':'К '+[175,999,830,388,233,621,540,711,516,314][i]+' ОТ'
  const front=bus?[-5.061,.617]:name==='sedan'?[-2.222,.55]:[-2.238,.471]
  const back=bus?[5.05,.61]:name==='sedan'?[2.243,.741]:name==='hatch'?[2.208,.753]:[2.243,.609]
  licence(parent,...front,number,bus?'178':'78')
@@ -927,7 +937,7 @@ function hubcap(surface,x){
 function motor(w,q){
  const parent=w.live,obj=group(parent),body=group(obj),details=group(body)
  const bus=q.kind==='bus',i=q.car||0
- const name=bus?'liner':i===0||i===4?'taxi':i%3===1?'hatch':'sedan'
+ const name=bus?'liner':i===0||i===4||i===9?'taxi':i%3===1?'hatch':'sedan'
  const coating=finish(bus?0xc0d9da:paints[i]),rubber=finish(0x343536,true)
  const inside=bus?finish(0xc0d9da,false,true):coating
  const glass=glazing(bus),lens=mat(0x8195aa,.082,.231,{transparent:true,opacity:.108,depthWrite:false,side:T.DoubleSide,envMap:streetLighting(),envMapIntensity:1.286})
@@ -939,7 +949,7 @@ function motor(w,q){
   for(let [v,x,y,z] of [[2,.682,.943,-1.357],[5,-.688,.936,-.736],[12,-.676,.947,.629],[11,.757,1.364,2.8],[6,-.688,1.329,3.529]])riders.push(passenger(w,body,v,[x,y,z]))
   box(details,-.718,.792,-3.861,.478,.175,.451,0x31353b,.046,2)
  }else{
-  const v=[0,5,8,2,4,9,14,12,1][i]
+  const v=[0,5,8,2,4,9,14,12,1,16][i]
   const seat=name==='sedan'?[.598,.224]:name==='taxi'?[.599,.102]:[.615,.059]
   riders.push(passenger(w,body,v,[-.375,...seat],true,true))
  }
@@ -950,8 +960,9 @@ function motor(w,q){
   trim.push(coachFittings(body))
  }
  fleetMark(details,name,i)
- const brake=runningLights(details,name)
- if(bus)trim.push(coachLights(body,brake))
+ const indicators={[-1]:lamp(0xe17b1a,.194),1:lamp(0xe17b1a,.194)}
+ const brake=runningLights(details,name,indicators)
+ if(bus)trim.push(coachLights(body,brake,indicators))
  else trim.push(carFittings(w,body,name,brake))
  pack(details)
  loadCharacter(w,'party-'+name,src=>{
@@ -974,7 +985,7 @@ function motor(w,q){
     surface.position.fromArray(wheel)
     const [x,y,z]=wheel
     if(bus)trim.push(hubcap(surface,x))
-    wheels.push({surface,radius:y,x,z})
+    wheels.push({surface,radius:y,x,z,phase:0})
     shadows.push(ao(obj,x,.014,z,y*2.34,y*2.13,.782))
    }
    if(door){
@@ -991,7 +1002,7 @@ function motor(w,q){
   }
   obj.userData.model=name
  })
- let previous=0,phase=0,prevSpeed=0,braking=0,wheelYaw=0,prevYaw=0
+ let previous=0,prevSpeed=0,braking=0,wheelYaw=0
  return {obj,step(q,d,t){
   const active=d<(w.quality===0?16:29)*(bus?1.48:1),close=d<(bus?67:38)
   for(let t of trim)t.visible=active
@@ -1000,32 +1011,32 @@ function motor(w,q){
   for(let shade of shadows)shade.visible=close
   details.visible=d<(bus?76:47)
   glass.opacity=close?(bus?.418:.506):.951
-  for(let update of riders)update(d,t,q.rest)
   let dt=Math.min(85,Math.max(0,t-(previous||t)))*.001;previous=t
-  const speed=q.speed||0,yaw=q.yaw||0
-  if(Math.abs(speed)<Math.abs(prevSpeed)-.085||bus&&q.rest>.016)braking=t+196
-  // Infer the steering arc for scheduled traffic too. All animation is
-  // relative to the deck. Contact points and the route stay unchanged.
-  const yawStep=Math.atan2(Math.sin(yaw-prevYaw),Math.cos(yaw-prevYaw))
-  const steer=q.lean!==undefined?-q.lean*.291:
-   Math.atan((bus?5.352:2.81)*yawStep/Math.max(.018,dt*Math.abs(speed)))
-  const damp=1-Math.exp(-13*dt)
-  wheelYaw+=damp*(wrap(steer,-.343,.343)-wheelYaw)
-  if(!bus){
-   const pitch=.00091*wrap((speed-prevSpeed)/Math.max(.018,dt),-15,11)
-   body.rotation.x+=damp*(pitch-body.rotation.x)
-   body.rotation.z+=damp*(-.053*wheelYaw*Math.min(1,Math.abs(speed)/6)-body.rotation.z)
-  }
-  prevSpeed=speed;prevYaw=yaw
+  const speed=q.speed||0,ax=q.ax||0,bend=q.bend||0
+  if(q.stoplight||Math.abs(speed)<Math.abs(prevSpeed)-.085||ax<-.41||bus&&q.rest>.016)braking=t+196
+  const axleSpan=bus?5.352:2.81,steer=Math.atan(axleSpan*bend)
+  wheelYaw+=(steer-wheelYaw)*(1-Math.exp(-17*dt))
+  const pitch=q.tilt||0,bank=q.bankAngle||0,bob=q.bob||0
+  body.rotation.set(pitch,0,bank)
+  body.position.y=bob
+  for(let update of riders)update(d,t,q.rest,-ax,bank,false,wheelYaw)
+  prevSpeed=speed
   brake.emissiveIntensity=braking>t?1.946:.257
-  phase+=dt*speed
-  if(close)for(let {surface,radius,x,z} of wheels){
-   surface.rotation.set(-phase/radius,z<-.691?wheelYaw:0,0,'YXZ')
-   surface.position.y=radius+z*body.rotation.x-x*body.rotation.z
+  const flash=wrap((Math.sin(t*.00831+i*1.873)+.126)*5,0,1)
+  for(const side of [-1,1])indicators[side].emissiveIntensity=.147+(side===q.signal?flash*2.589:0)
+  // Inner and outer tyres turn through different angles and distances.
+  // Keep the contact patch fixed while the saloon kneels at a stop.
+  if(close)for(const wheel of wheels){
+   const {surface,radius,x,z}=wheel
+   const ratio=1+x*bend
+   const offset=z<-.691?Math.atan(Math.tan(wheelYaw)/ratio):0
+   const rolling=q.hand&&z>0?.06:1
+   wheel.phase=(wheel.phase-dt*speed*rolling*ratio/radius)%TAU
+   surface.rotation.set(wheel.phase,offset,-bank,'ZYX')
+   surface.position.y=radius+z*pitch-x*bank-bob
   }
   if(bus){
-   let amt=wrap(Math.min(q.rest,5.65-q.rest)*1.62,0,1)
-   amt=amt*amt*(3-2*amt)
+   const amt=q.open
    for(let {surface,dx} of doors){
     surface.position.x=.087*Math.min(1,amt*4)
     surface.position.z=dx*Math.max(0,(amt-.167)/.833)
@@ -1152,10 +1163,10 @@ function swing(parent,x){
 
 // Silk-screened deck and replaceable coarse grip. Graphics share the city's
 // wing-and-wave insignia, with chips concentrated on the two kick tails.
-function boardScreen(back=false){
- return tex(back?'street-deck-under':'street-deck-grip',()=>canvasTex(320,1184,(c,w,h)=>{
+function boardScreen(back=false,wave=false){
+ return tex((back?'street-deck-under':'street-deck-grip')+(wave?'wave':''),()=>canvasTex(320,1184,(c,w,h)=>{
   const rand=rng(back?8237:3619)
-  const shadow='#151e24',cream='#ede4c0',ember='#d44d31',yellow='#eab253',lake='#0f6578'
+  const shadow='#151e24',cream='#ede4c0',ember=wave?'#28b9bb':'#d44d31',yellow=wave?'#d7eff2':'#eab253',lake=wave?'#304982':'#0f6578'
   const fill=(x,y,a,b,color)=>{c.fillStyle=color;c.fillRect(x,y,a,b)}
   const arc=(x,y,r,color)=>{c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,TAU);c.fill()}
   const spot=(text,x,y,font,color,room=w*.9)=>{
@@ -1202,13 +1213,13 @@ function boardScreen(back=false){
     stroke([[x,y],[x+rand()*7-3,y+d]],rand()*2+.4,'#ddd1aa77')
    }
   }else{
-   fill(0,0,w,h,'#201f22')
+   fill(0,0,w,h,wave?'#263948':'#201f22')
    c.save();c.translate(160,h*.5);c.rotate(-.171)
    fill(-196,-57,392,9,ember)
    fill(-196,45,392,13,ember)
    fill(-196,62,392,4,yellow)
-   spot('НЕВА',-12,0,'italic 900 69px Arial',cream,222)
-   spot('17',124,-16,'700 22px Arial',yellow,33)
+   spot(wave?'ВОЛНА':'НЕВА',-12,0,'italic 900 69px Arial',cream,222)
+   spot(wave?'06':'17',124,-16,'700 22px Arial',yellow,33)
    c.restore()
    // Small maker's mark distinguishes the nose.
    arc(172,142,9,yellow)
@@ -1233,7 +1244,7 @@ function boardScreen(back=false){
   }
  }))
 }
-function skateboardDeck(deck){
+function skateboardDeck(deck,wave){
  const point=(u,v,e=1)=>{
   const angle=(u-.5)*PI,m=Math.sin(angle),q=v*2-1
   const x=m*(.1177+.0043*q*q)
@@ -1246,7 +1257,7 @@ function skateboardDeck(deck){
   const p=point(u,v,e)
   return {p,uv:[.5+p[0]/.244,.5-p[2]/.920]}
  }
- const grip=scuff(boardScreen(),.57),enamel=mat(0xffffff,.386,.078,{map:boardScreen(true)})
+ const grip=scuff(boardScreen(false,wave),.57),enamel=mat(0xffffff,.386,.078,{map:boardScreen(true,wave)})
  mesh(deck,grid(18,78,(u,v)=>surface(u,v,1),true),grip)
  mesh(deck,grid(18,78,(u,v)=>surface(u,v,0)),enamel)
  // Each ply forms a continuous closed band around both ends and rails.
@@ -1311,9 +1322,9 @@ function wheelsForBoard(g,tyres,z){
  }
  cyl(mount,0,-.025,0,.0089,.008,axle,6)
 }
-function board(parent){
+function board(parent,wave=false){
  const obj=group(parent),spin=group(obj),deck=group(spin,0,-.103,0),body=group(deck)
- skateboardDeck(body)
+ skateboardDeck(body,wave)
  const tyres=[]
  for(let z of [-.27,.27])wheelsForBoard(deck,tyres,z)
  // Merge the static truck hardware without baking in the moving wheels.
@@ -1335,7 +1346,7 @@ function board(parent){
 function poseTrick(spin,q,t,shadow,wheels){
  const elapsed=q.trickAt?Math.max(0,t-q.trickAt)*.001:0
  const h=q.height||0,v=q.dy||0,deck=q.kind==='deck'
- let pitch=q.angle||0,lean=-(q.lean||0)*(deck?.05:.03),support=0
+ let pitch=q.angle||0,lean=deck?q.bankAngle||0:-(q.lean||0)*.03,support=0
  if(shadow){
   // Transform the ramp normal to the vehicle's axes. The contact marks
   // stay on the tarmac even when the toy leaves it.
@@ -1344,9 +1355,11 @@ function poseTrick(spin,q,t,shadow,wheels){
   const rx=Math.atan(along),rz=Math.atan2(across,Math.hypot(1,along))
   const normal=Math.hypot(1,slope),touch=1-wrap(h/.215,0,1)
   const rise=(deck?.104:.228)*(normal-1)
-  shadow.position.y=rise-h;shadow.rotation.set(rx,0,rz)
+  shadow.position.y=rise-h-(q.rail?.336:0)
+  shadow.rotation.set(rx,0,rz)
+  shadow.visible=h<.451&&!q.rail
   pitch+=(rx-pitch)*touch;lean+=rz*touch
-  support=Math.min(.013,rise*.39)*touch
+  support=deck?wheelRise(q):Math.min(.013,rise*.39)*touch
   const spring=(rise*touch-support)/normal
   for(const wheel of wheels)wheel.position.y=(deck?.034:.071)+spring
  }
@@ -1700,9 +1713,10 @@ function toyCar(parent){
 
 export function vehicle(w,q){
  const parent=w.live
+ if(q.kind==='tram')return redTram(w)
  if(q.kind==='bus'||q.kind==='car')return motor(w,q)
  if(q.kind==='swing')return swing(parent,q.x)
- if(q.id==='deck')return board(parent)
+ if(q.kind==='deck')return board(parent,q.id==='deckB')
  if(q.id==='rc')return toyCar(parent)
 }
 export function hoop(g,width,color){

@@ -1,0 +1,159 @@
+/* Лунный патруль · лагуна заповедника */
+#hud.moon-patrol>:is(.goal,.gameTools,#profileQuick,.gainInfo,.hotkeys,#focus,#timeline,#weather,#guideLine,.captions,#talent,#departure,.pInvitation,#aim),
+#hud.moon-patrol #worldPins>.pin:not(.mwPin):not(.person),
+#hud.moon-menu>#worldPins{display:none!important}
+#watchOverlay{
+ position:absolute;inset:0;pointer-events:none;z-index:4;
+ --moon-ink:#0c1e31;--moon-fog:#b6d2de;--moon-mint:#8bebce;--moon-yellow:#ffdc95;--moon-orange:#ffb18a;
+ --moon-card:linear-gradient(123deg,#102b42ee,#0c1e31dc);--moon-line:#bae8f03b;
+ color:#f5fbf7;font:640 14px/1.49 Manrope,sans-serif;font-variant-numeric:tabular-nums
+}
+#watchOverlay[hidden],#watchOverlay>[hidden],#hud>.mwOffer[hidden],#watchOverlay.mwPaperOpen>:not(.mwMat,.mwNote){display:none!important}
+#watchOverlay>*,#hud>.mwOffer{position:absolute}
+#watchOverlay button,#hud button.mwOffer{pointer-events:auto}
+#watchOverlay kbd,#hud .mwOffer kbd{font:800 .91em Manrope,sans-serif;line-height:1.41;display:inline-flex;align-items:center;justify-content:center;min-width:1.84em;padding:1px .46em 2px;border-radius:6px;border:1px solid #c7e8ef52;border-bottom-width:2px;color:#ebfffd;background:#accfef21;box-shadow:none}
+#watchOverlay :is(.mwMission,.mwStats,.mwNote,.mwCall:not(:empty),.mwKeys,.mwRadar>div),#hud>.mwOffer{
+ background:var(--moon-card,linear-gradient(121deg,#102d3cef,#0d2539ec));border:1px solid var(--moon-line,#a6d9e64d);
+ border-radius:15px;box-shadow:0 6px 26px #04142239;backdrop-filter:blur(11px)
+}
+#hud>.mwOffer{z-index:3;top:calc(var(--top,20px) + 115px);right:var(--pad,24px);display:flex;align-items:center;gap:14px;padding:13px 15px;color:#aff2e1;text-align:left}
+#hud>.mwOffer.near{top:auto;bottom:19%;right:50%;transform:translateX(50%)}
+#hud>.mwOffer>span{display:grid;gap:4px}
+#hud>.mwOffer b{font:670 13px/1.27 Unbounded,Manrope,sans-serif}
+#hud>.mwOffer small{font:690 12.5px/1.4 Manrope,sans-serif;color:#d9e9ef}
+#hud>.mwOffer:hover{border-color:#afe7de9a}
+#hud .pin.mwPin{--pin:#a6e5f7}
+#hud .pin.mwPin.leaf{--pin:#98efca}
+#hud .pin.mwPin.alarm{--pin:#ffc493}
+#watchOverlay .mwMission{left:var(--pad,24px);top:var(--top,20px);padding:16px 19px 18px;max-width:min(330px,37vw)}
+#watchOverlay :is(.mwMission header,.mwTag){display:flex;align-items:center;gap:8px;color:var(--moon-mint);font:810 11.5px/1.4 Manrope,sans-serif;letter-spacing:.085em;text-transform:uppercase}
+#watchOverlay .mwMission>strong{display:block;color:#fffbeb;font:680 16px/1.37 Unbounded,Manrope,sans-serif;margin:9px 0 6px}
+#watchOverlay p{margin:0;color:#d3e6ee;text-wrap:pretty;font-weight:625}
+#watchOverlay .mwMission .mwAccent{color:#ffd29c}
+#watchOverlay .mwProgress,#watchOverlay .mwTension{position:relative;display:flex;width:100%;height:7px;background:#ffffff1a;border-radius:8px;margin-top:12px}
+#watchOverlay .mwProgress i,#watchOverlay .mwTension span{display:block;background:var(--moon-mint);height:100%;border-radius:8px}
+#watchOverlay .mwTension span{position:absolute;background:#88ebc5a6}
+#watchOverlay .mwTension{background:linear-gradient(to right,#6596ab73,#739eb22e 70%,#ee926aad)}
+#watchOverlay .mwTension i{position:absolute;top:-3px;height:13px;width:4px;border-radius:6px;background:#fff2d6}
+#watchOverlay .mwStats{display:flex;align-items:center;top:var(--top,20px);right:var(--pad,24px);padding:12px 0;font-size:13px}
+#watchOverlay .mwStats span{display:flex;align-items:center;gap:7px;padding:0 13px}
+#watchOverlay .mwStats span+span{border-left:1px solid var(--moon-line)}
+#watchOverlay .mwStats .ico{color:var(--moon-mint)}
+#watchOverlay .mwKeys{left:var(--pad,24px);bottom:var(--pad,24px);display:flex;flex-wrap:wrap;gap:10px 15px;padding:11px 15px;font-size:13px;max-width:min(690px,69vw)}
+#watchOverlay .mwKeys span{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+#watchOverlay .mwNote,#watchOverlay .mwCall:not(:empty){left:50%;transform:translateX(-50%);display:flex;gap:10px;justify-content:center;align-items:center;text-align:center;padding:11px 17px;color:#f8feff;max-width:min(450px,46vw);font:755 14px/1.44 Manrope,sans-serif}
+#watchOverlay .mwNote{top:calc(var(--top,20px) + 50px);z-index:5;pointer-events:none}
+#watchOverlay .mwNote .ico{flex:none;color:var(--moon-mint)}
+#watchOverlay .mwCall:not(:empty){bottom:16.5%;color:#ecfff8;background:linear-gradient(115deg,#124450f7,#0b3041f2);border-color:#a6efe369}
+#watchOverlay .mwCall kbd{background:var(--moon-mint);color:var(--moon-ink);border-color:transparent;padding:3px 7px;font-size:14px;min-width:28px}
+#watchOverlay .mwRadar{display:flex;align-items:center;justify-content:center;flex-direction:column;right:var(--pad,24px);bottom:var(--pad,24px);width:clamp(147px,14vw,202px);gap:5px}
+#watchOverlay .mwRadar canvas{width:100%;display:block;filter:drop-shadow(0 5px 16px #04162267)}
+#watchOverlay .mwRadar>div{color:#d8f6f7;display:flex;align-items:center;gap:8px;border-radius:11px;padding:5px 9px;font-size:12px}
+#watchOverlay .mwRadar.open{width:min(37vw,58vh,425px)}
+#watchOverlay.mwHatch .mwMission{max-width:290px}
+#watchOverlay.mwHatch .mwStats{display:none}
+#watchOverlay .mwMat{inset:0;display:grid;place-items:center;pointer-events:auto;background:radial-gradient(ellipse at 40% 40%,#0414253a,#030c19b2);backdrop-filter:blur(7px);padding:16px}
+#watchOverlay .mwPaper{
+ display:grid;max-height:calc(100dvh - 40px);max-width:calc(100vw - 32px);width:940px;background:#10273c;color:#f7fdff;
+ border:1px solid #a6d7ef52;border-radius:24px;overflow:auto;overscroll-behavior:contain;box-shadow:0 33px 100px #020711a3
+}
+#watchOverlay .mwDesk{grid-template-columns:1fr .951fr}
+#watchOverlay .mwPaper>*{min-width:0}
+#watchOverlay .mwPhoto{
+ display:flex;flex-direction:column;justify-content:space-between;gap:78px;
+ background:linear-gradient(180deg,#06162dd1,#0c1b2f99 37%,#0b244247 56%,#061a2ce6 87%,#071d2ffc),url('art/moonwatch.webp') center / cover;
+ padding:clamp(25px,3vw,37px);border-right:1px solid var(--moon-line)
+}
+#watchOverlay .mwPhoto h2,#watchOverlay .mwManual h2{color:#fff8e6;font:740 clamp(27px,3.8vw,42px)/1.12 Unbounded,Manrope,sans-serif;letter-spacing:-.043em;margin:19px 0 16px;text-wrap:balance}
+#watchOverlay .mwPhoto p{font-size:15px;line-height:1.61;color:#f2f8fc;max-width:340px}
+#watchOverlay .mwRota p{margin-top:13px;font-size:13px;color:#ccdae5}
+#watchOverlay .mwMates{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}
+#watchOverlay .mwMates>div{display:flex;align-items:center;gap:8px;max-width:100%;padding:5px 11px 5px 5px;background:#214457c7;border:1px solid #8fcdd738;border-radius:27px}
+#watchOverlay .mwMates .ico{color:var(--moon-yellow)}
+#watchOverlay .mwMates .face{width:31px;height:31px;flex:none;border-radius:50%}
+#watchOverlay .mwMates span:not(.face){max-width:158px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;font-size:13px}
+#watchOverlay .mwMates .absent{opacity:.62}
+#watchOverlay .mwChoices{display:flex;flex-direction:column;justify-content:center;padding:clamp(21px,2.4vw,31px);gap:16px}
+#watchOverlay .mwDestinations{display:grid;grid-template-columns:1fr;gap:8px}
+#watchOverlay .mwBtn{display:inline-flex;align-items:center;justify-content:center;gap:9px;color:#e3f2f4;padding:12px 17px;font:755 14px/1.45 Manrope,sans-serif;background:#1a3b54;border:1px solid #91adbd42;border-radius:12px;transition:background .12s,border-color .12s}
+#watchOverlay .mwBtn:disabled{cursor:default}
+#watchOverlay .mwBtn.quiet{border-color:transparent;color:#bfd6e1;background:transparent}
+#watchOverlay .mwBtn.soft{background:#e8f4ff0b}
+#watchOverlay .mwBtn:not(:disabled):hover{background:#27516b;border-color:#96d6e285}
+#watchOverlay .mwBtn.primary{color:#072434;background:#8be7c9;border-color:transparent}
+#watchOverlay .mwBtn.primary:not(:disabled):hover{background:#b4f7dc}
+#watchOverlay .mwDestination,#watchOverlay .mwHard{justify-content:flex-start;background:#0d21347a;text-align:left;padding:9px 13px;gap:13px}
+#watchOverlay .mwDestination:is(.selected,.selected:hover){background:#1c494a;border-color:#95f0c7c4}
+#watchOverlay .mwAreaIcon{display:grid;place-items:center;width:37px;height:37px;border-radius:11px;background:#93e5dd14;color:#99cfdb}
+#watchOverlay .mwRowTitle{display:grid;gap:1px;flex:1}
+#watchOverlay .mwRowTitle b{font-size:14.5px;color:#faffff;letter-spacing:.005em}
+#watchOverlay .mwRowTitle small{font:620 12.5px/1.46 Manrope;color:#b8d5e0}
+#watchOverlay .mwSelected{display:grid;place-items:center;border:1px solid #9db8c068;border-radius:50%;width:21px;height:21px}
+#watchOverlay .selected .mwSelected{background:#9df2c9;color:#0b3534}
+#watchOverlay .selected .mwAreaIcon{color:#a6f1c7}
+#watchOverlay .mwHard{background:#152e43;color:var(--moon-yellow);padding:13px 17px}
+#watchOverlay .mwAside{font-size:13px;line-height:1.55;display:block;color:#b9d1da}
+#watchOverlay .mwAside .ico{color:var(--moon-yellow);margin-right:5px;vertical-align:-4px}
+#watchOverlay .mwPaper footer{border-top:1px solid var(--moon-line);grid-column:1/-1;display:flex;align-items:center;gap:10px;justify-content:flex-end;flex-wrap:wrap;padding:16px 24px}
+#watchOverlay .mwDesk footer button.quiet{margin-right:auto}
+#watchOverlay .mwEnd .mwPhoto{gap:61px}
+#watchOverlay .mwEnd .mwPhoto .mwTag+p{margin-top:9px}
+#watchOverlay .mwStars{display:flex;gap:8px;margin-top:14px;color:#aeceb74c}
+#watchOverlay .mwStars .lit .ico{color:var(--moon-yellow);fill:var(--moon-yellow)}
+#watchOverlay .mwRecord{display:grid;gap:8px}
+#watchOverlay .mwRecord p{display:flex;gap:10px;align-items:center;color:#8da9b7;padding:11px 0;border-bottom:1px solid #cde2fc1c}
+#watchOverlay .mwRecord p.earned{color:#eaf9ef}
+#watchOverlay .mwRecord p.earned>.ico,#watchOverlay .mwRecord p.earned i{color:var(--moon-mint)}
+#watchOverlay .mwRecord i{display:flex;margin-left:auto}
+#watchOverlay .mwReward{padding:18px;border:1px solid #dac4914d;border-radius:14px;background:#fad79c0b}
+#watchOverlay .mwReward .mwTag{color:var(--moon-yellow);margin-bottom:8px}
+#watchOverlay .mwManual{width:735px;padding:clamp(19px,3vw,31px);gap:22px}
+#watchOverlay .mwManual header{display:flex;justify-content:space-between;align-items:center;gap:15px}
+#watchOverlay .mwManual h2{font-size:clamp(23px,3vw,33px);margin:13px 0 0}
+#watchOverlay .mwManual nav{display:flex;gap:6px;flex-wrap:wrap;background:#071e2fc7;padding:6px;border-radius:13px}
+#watchOverlay .mwManual nav .mwBtn{flex:1;padding:9px 11px;gap:8px;font-size:13px}
+#watchOverlay .mwManual nav .picked{background:#24514e;color:var(--moon-mint)}
+#watchOverlay .mwLines{display:grid;gap:14px}
+#watchOverlay .mwLines>div{display:grid;align-items:start;grid-template-columns:86px 1fr;gap:17px}
+#watchOverlay .mwLines kbd{font-size:14px;padding:4px 11px;color:#a6ffe0}
+#watchOverlay .mwLines p{line-height:1.64;font-size:15px}
+#watchOverlay .mwManual footer{padding:18px 0 0}
+#watchOverlay .mwManual footer p{margin-right:auto}
+#watchOverlay .mwConfirm{width:530px;gap:13px}
+#watchOverlay .mwConfirm h2{margin:7px 0}
+@media(max-height:710px) and (min-width:761px){
+ #watchOverlay .mwChoices{padding:17px 24px;gap:11px}
+ #watchOverlay .mwDestination{padding:6px 13px}
+ #watchOverlay .mwHard{padding:9px 17px}
+ #watchOverlay .mwPhoto{padding:23px 27px;gap:31px}
+ #watchOverlay .mwPaper footer{padding:12px 20px}
+}
+@media(max-width:890px){
+ #watchOverlay .mwMission{padding:12px 14px;max-width:min(292px,43vw)}
+ #watchOverlay .mwMission>strong{font-size:14px}
+ #watchOverlay .mwMission p,#watchOverlay .mwCall:not(:empty),#watchOverlay .mwNote{font-size:12px}
+ #watchOverlay .mwKeys{font-size:11.5px;gap:8px 11px;padding:9px 12px}
+ #watchOverlay .mwStats{font-size:12px;padding:9px 0}
+ #watchOverlay .mwStats span{padding:0 9px}
+ #watchOverlay .mwNote{top:auto;bottom:28%}
+ #watchOverlay .mwCall:not(:empty){bottom:21%}
+ #watchOverlay .mwPhoto p{font-size:13px}
+}
+@media(max-width:690px){
+ #watchOverlay .mwDesk{grid-template-columns:1fr}
+ #watchOverlay .mwPhoto{gap:17px;padding:19px 21px}
+ #watchOverlay .mwPhoto h2{font-size:25px;margin:12px 0}
+ #watchOverlay .mwChoices{gap:10px;padding:17px}
+ #watchOverlay .mwBtn{padding:9px 12px;font-size:12.5px}
+ #watchOverlay .mwPaper footer{padding:12px 17px}
+ #watchOverlay .mwLines>div{grid-template-columns:65px 1fr;gap:8px}
+ #watchOverlay .mwLines kbd,#watchOverlay .mwLines p{font-size:13px}
+ #watchOverlay .mwStats span:last-child{display:none}
+ #watchOverlay .mwRadar{width:119px}
+ #watchOverlay .mwRadar.open{width:min(71vw,56vh)}
+ #watchOverlay .mwMission{max-width:54vw}
+ #watchOverlay .mwKeys{max-width:54vw}
+ #watchOverlay .mwCall:not(:empty),#watchOverlay .mwNote{bottom:28%;max-width:75vw;font-size:12px;width:max-content}
+ #watchOverlay .mwNote{bottom:38%}
+ #hud>.mwOffer.near{width:max-content;max-width:90vw}
+}
