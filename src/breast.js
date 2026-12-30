@@ -91,6 +91,12 @@ export function chestPose(a,t,dt){
  c.breath=(c.breath+dt*speed*(3.46+2.18*c.energy))%(PI*2)
  const breath=(.5+.5*sin(c.breath))*(.0069+.0084*c.energy)
  const draw=breath+.012*p.call+.022*m.puff+.01*m.nap
+ // The contour feathers lie flatter against the keel in a fast pass.
+ // Carry the narrowing in path coordinates. The humerus joint and the
+ // bill stay rigid even when the bird flares above a perch.
+ const trim=(p.streamline||0)*[.038,.036,.032,.037,.039][a.b]
+ const theta=(p.attitude||0)*.64-p.tilt
+ const rise=trim*Math.cos(theta),aft=trim*sin(theta)
  const h=c.h
  for(let i=0;i<2;i++){
    const k=i?1:-1,w=m.wings[i],active=w.open>.064
@@ -102,8 +108,8 @@ export function chestPose(a,t,dt){
    const pad=(.0165*compress+.0072*pull+.0054*lean*air+.61*draw)
    breast.position.copy(breast.userData.rest)
    breast.position.x+=k*h*pad
-   breast.position.y+=h*(.013*tight-.005*pull-.377*breath)
-   breast.position.z-=h*(.023*tight+draw+.004*lean*delay)
+   breast.position.y+=h*(.013*tight-.005*pull-.377*breath+rise)
+   breast.position.z-=h*(.023*tight+draw+.004*lean*delay-aft)
    breast.rotation.set(-.031*tight,k*.029*compress,-k*.038*tight,'YXZ')
    arm.position.copy(arm.userData.rest)
    arm.position.y+=h*((active?w.socketY:0)+breath*.284)

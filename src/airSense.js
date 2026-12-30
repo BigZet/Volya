@@ -1,3 +1,4 @@
+import {weigh} from './morphometry'
 import {readPulse,initPulse} from './wingPulse'
 import {clamp,birds} from './shared'
 import {initWings,wingFlow,readWings} from './wingDynamics'
@@ -13,20 +14,10 @@ export const relax=(v,q,rate,dt)=>q+(v-q)*exp(-rate*dt)
 export const wrapped=v=>atan2(sin(v),cos(v))
 export const polarV=[2.78,12.15,7.75,1.21]
 const gravity=[5.86,11.8,9.52,4.04]
-// The models are drawn at different scales. Tune inertia, cadence and
-// angle of incidence from a single species record in simulation seconds.
-// subscript: stroke duration, lift impulse, glide ratio, turn inertia,
-// loss at low speed, fraction of reference speed at minimum sink
-export const planforms=[
- [.319,1.14,9.68,1.218,1.06,.762],
- [.237,1.01,8.48,.831,.933,.718],
- [.198,.97,7.94,.691,.842,.671],
- [.276,1.035,9.19,1.026,1.01,.739],
- [.298,1.16,9.37,1.114,.957,.723],
- [.254,1.128,8.29,1.175,1.059,.764]
-]
+export {planforms,airframes} from './morphometry'
 export function initAir(f){
  const a=f.drive
+ f.airframe=null;weigh(f)
  clearPlane(a)
  initPulse(f)
  initCurrent(f)
@@ -64,6 +55,8 @@ export function readStroke(f,dt,keys){
  }else f.squeeze=null
 }
 export function beginAir(f,dt,s){
+ weigh(f)
+ f.massProperties.scale=polarV[1]/polarV[f.caged?3:f.zone]
  const v=f.v,q=f.airState
  q.x=v.x;q.y=v.y;q.z=v.z
  q.dx=f.p.x;q.dy=f.p.y;q.dz=f.p.z
@@ -127,10 +120,10 @@ export function readAir(f,dt){
  const landing=max(f.flare||0,rise(.294-(a.landingTime??2),.04,.264))
  const airstream=atan2(vy,max(.278*cruise,horizontal))
  const disk=a.strokeForce
- let power=f.stroke>=0?max(.314,f.effort):f.rise?1:f.dash?.912:0
+ let power=f.stroke>=0||a.rate>0&&f.overrun>0?max(.314,f.effort):f.rise?1:f.dash?.912:0
  if(f.dock)power=f.dock.choice?.ceiling?.414:min(1.05,.44+.77*landing)
  const trim=.083+.095*(1-rise(rel,.53,1.172))
- const incidence=clamp(trim+.57*f.brake+.246*landing+.396*f.separation-.408*f.tuck+
+ const incidence=clamp(trim+.57*f.brake+.246*landing+.396*f.separation-.408*f.tuck-.074*a.gustPitch+
    .129*disk+.33*clamp((a.path||0)-airstream,-.464,.57)+.139*f.pitchEffort,-.52,.9)
  // Resolve actual acceleration (including gravity and centripetal
  // acceleration) into the normal plane of the air-relative trajectory.

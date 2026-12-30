@@ -3965,7 +3965,7 @@ function unpackMotion(state, values) {
 var poseLengths, fields, caps, signed, defaults;
 var init_motionWire = __esm({
   "src/motionWire.js"() {
-    poseLengths = [11, 15, 17, 26, 31, 33, 35, 37, 42, 48, 53, 59];
+    poseLengths = [11, 15, 17, 26, 31, 33, 35, 37, 42, 48, 53, 59, 61, 63];
     fields = [
       "phase",
       "rate",
@@ -4025,7 +4025,11 @@ var init_motionWire = __esm({
       "leftDrag",
       "rightDrag",
       "leftLag",
-      "rightLag"
+      "rightLag",
+      "leftTwist",
+      "rightTwist",
+      "gustBend",
+      "gustPitch"
     ];
     caps = [
       6.284,
@@ -4086,10 +4090,14 @@ var init_motionWire = __esm({
       1,
       1,
       0.21,
-      0.21
+      0.21,
+      1,
+      1,
+      1,
+      1
     ];
-    signed = /* @__PURE__ */ new Set([2, 3, 8, 11, 12, 18, 22, 28, 29, 31, 36, 38, 39, 42, 43, 44, 45, 47, 49, 50, 51, 52, 55, 56, 57, 58]);
-    defaults = { reach: 0, supportRadius: 0, climb: 0, grabPhase: 0, grabX: 0, grabY: 0, gripDistance: 0, twist: 0, candle: 0, leftRoom: 1, rightRoom: 1, invert: 0, hopTime: -1, grade: 0, rodYaw: 0, groundRoll: 0, groundPitch: 0, lip: 0.35, lipYaw: 0 };
+    signed = /* @__PURE__ */ new Set([2, 3, 8, 11, 12, 18, 22, 28, 29, 31, 36, 38, 39, 42, 43, 44, 45, 47, 49, 50, 51, 52, 55, 56, 57, 58, 59, 60, 61, 62]);
+    defaults = { leftTwist: 0, rightTwist: 0, gustBend: 0, gustPitch: 0, reach: 0, supportRadius: 0, climb: 0, grabPhase: 0, grabX: 0, grabY: 0, gripDistance: 0, twist: 0, candle: 0, leftRoom: 1, rightRoom: 1, invert: 0, hopTime: -1, grade: 0, rodYaw: 0, groundRoll: 0, groundPitch: 0, lip: 0.35, lipYaw: 0 };
   }
 });
 
@@ -42921,7 +42929,19 @@ setInterval(() => {
   for (const r3 of rooms.values()) {
     if (!r3.list.size) continue;
     hook("tick", r3, now);
-    if (r3.list.size > 1) all(r3, { t: "frame", at: now, zone: r3.s.zone, people: [...r3.list.values()].map((p) => [p.id, ...p.p, ...p.rot, p.flags, p.motion, p.sampleAt || 0]) });
+    if (r3.list.size > 1) {
+      const peers = [...r3.list.values()];
+      const legacy = peers.some((p) => p.motion && p.motion.length < 63);
+      const people = peers.map((p) => [
+        p.id,
+        ...p.p,
+        ...p.rot,
+        p.flags,
+        legacy && p.motion?.length > 59 ? p.motion.slice(0, 59) : p.motion,
+        p.sampleAt || 0
+      ]);
+      all(r3, { t: "frame", at: now, zone: r3.s.zone, people });
+    }
   }
 }, 50);
 setInterval(() => {

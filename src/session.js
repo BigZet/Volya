@@ -839,7 +839,7 @@ export class Session{
    f.stats=this.stats
    const input=this.controls(dt,now,delta)
    if(!this.hook('before',dt,input)){
-   if(this.players.size>1||f.draft||f.slipstream>.01)f.formation(dt,this.players,this.id)
+   if(this.players.size>1||f.draft||f.slipstream>.01)f.formation(dt,this.players,this.id,this.now())
    if(!f.ignoreSeat&&!f.dock&&!f.seat?.cling&&this.t>=this.nextSeatHint){
     this.nextSeatHint=this.t+(f.fly?.047:.121)
     const ceiling=ceilingTarget(f,this.aimCam)

@@ -8,6 +8,7 @@ import {WindSight} from './windSight'
 import {monitorFlight} from './sound'
 import {buildFlightRoom} from './flightLabBuilding'
 import {rooms,aimRoomRail} from './flightLabRooms'
+import {TunnelTracers} from './tunnelTracers'
 
 const {max,min,sin,cos}=Math
 const {damp,clamp}=T.MathUtils
@@ -33,8 +34,19 @@ class Trails{
   const obj=this.obj=new T.LineSegments(g,m)
   obj.frustumCulled=false;scene.add(obj)
   this.offset=V();this.last=V()
+  this.tracers=new TunnelTracers(def,tracks,this.positions)
  }
  step(f,dt,visible){
+  const field=f.world.airAt
+  if(field?.wake||field?.jet){
+    this.obj.visible=visible
+    if(visible){
+      this.tracers.step(f)
+      this.obj.geometry.attributes.position.needsUpdate=true
+    }
+    return
+  }
+  this.tracers.previous=null
   const {w,h,l}=this.def,q=this.last
   q.copy(f.wind)
   if(!f.fly&&f.world.airAt)f.world.airAt(f.p,f.airTime,{start:504000},q)

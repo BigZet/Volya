@@ -1,5 +1,6 @@
 import {localTo} from './airspace'
 const {min,max,sin,cos,exp,abs,hypot}=Math
+export const heights=[.318,.26,.204,.289,.31,.292]
 export const halfSpan=[.528,.359,.219,.414,.511,.373]
 const origin=[0,0,0],movement=[0,0,0],axis=[0,0,0],bounds=[0,0,0,0,0,0]
 const lo=new Float64Array(4),hi=new Float64Array(4),slope=new Float64Array(4)

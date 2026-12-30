@@ -1,45 +1,20 @@
+import {rollResponse} from './morphometry'
 import {clamp} from './shared'
 import {halfSpan} from './wingClearance'
 import {delivered} from './wingPulse'
-import {gustAt} from './airshed'
+import {bands,sampleBands,twistBand} from './wingStrips'
 const {abs,min,max,sin,cos,sqrt,exp,hypot,PI}=Math
 const TAU=2*PI
 const wing=sign=>({sign,up:0,head:0,lag:0,load:0,drag:0,press:0,arc:0,weight:0,skirt:0,bankLimit:1,safeBank:1,floor:0,
- station:{x:0,y:0,z:0},gust:{x:0,y:0,z:0}})
+ strips:bands(),gradient:0,dynamic:0,twist:0,reach:.549})
 export function initWings(f){
- f.wings={port:wing(-1),starboard:wing(1),moment:0,trim:0,efficiency:1}
+ f.wings={port:wing(-1),starboard:wing(1),moment:0,trim:0,efficiency:1,liftRate:0,mean:0}
  const a=f.drive
  a.leftLoad=a.rightLoad=a.leftDrag=a.rightDrag=a.leftLag=a.rightLag=0
+ a.leftTwist=a.rightTwist=a.gustBend=a.gustPitch=0
 }
 
-// Sample the flow away from the centre of mass. In uniform air both
-// stations see exactly the same stream. A shear layer, a sloping gust
-// or a trailing vortex can pass under just one wing.
-function station(f,s,w,reach,cs,sn,c,b,dt){
- const p=w.station, arm=w.sign*reach*(w.sign<0?f.drive.leftRoom:f.drive.rightRoom)
- p.x=f.p.x+arm*c*cs;p.y=f.p.y+arm*b;p.z=f.p.z-arm*c*sn
- const raw=f.world.airAt
- const now=f.airTime==null?0:f.airTime-1000*dt
- const v=raw?raw(p,now,s,w.gust):gustAt(f.zone,p,now,s,w.gust)
- w.up=v.y
- w.head=v.x*sn+v.z*cs
-}
-export function wingFlow(f,dt,s){
- const {port:l,starboard:r}=f.wings
- if((f.airTime==null&&!f.world.airAt)||!f.fly||f.dock||f.caged||f.surf){
-   l.up=r.up=l.head=r.head=0
-   return
- }
- const reach=.68*halfSpan[f.b]*f.drive.span
- const cs=cos(f.heading),sn=sin(f.heading),b=-sin(f.lean),c=cos(f.lean)
- station(f,s,l,reach,cs,sn,c,b,dt)
- station(f,s,r,reach,cs,sn,c,b,dt)
- // Subtract the common flow already included in air-relative velocity.
- const heave=.5*(l.up-r.up)-f.wake.turn*3.846
- const head=.5*(l.head-r.head)
- l.up=heave;r.up=-heave
- l.head=head;r.head=-head
-}
+export const wingFlow=sampleBands
 
 // Time-shift each catch independently. Integrating between successive
 // phases, rather than multiplying a sampled sine by dt, preserves the
@@ -60,8 +35,9 @@ export function strokeWork(f,start,end){
 // incidence, opposing roll. The shoulder feathers against this moment.
 function panel(f,w,speed,ref,arm,pressure,cross,control,cycle,dt){
  const side=w.sign
+ const twist=twistBand(f,w,arm,max(.37*ref,speed),cycle,dt)
  const room=side<0?f.drive.leftRoom:f.drive.rightRoom
- const moving=arm*side
+ const moving=arm*side*(.51+.49*w.reach/.541)
  const along=w.head+moving*f.bankVelocity-.178*side*cross
  const normal=w.up+moving*f.rollRate*cos(f.lean)
  const speedScale=max(.37*ref,speed)
@@ -73,7 +49,9 @@ function panel(f,w,speed,ref,arm,pressure,cross,control,cycle,dt){
  const effort=(1-side*control)*inner
  const rate=1-exp(-dt*(27+11*sweep))
  const potential=(local*pressure+(1-pressure))*(1+.249*w.skirt)
- const force=(potential*effort+.31*sweep*effort)
+ // A yielding tip sheds a little of the local gust load before
+ // the muscles have to roll the whole trunk back into the turn.
+ const force=(potential*effort+.31*sweep*effort)*(1-.073*twist)
  w.weight+=rate*(force-w.weight)
  const lag=clamp(-.084*(potential-1)-.116*side*control-.056*(1-room)+.041*side*f.lean,-.208,.208)
  w.lag+=(lag-w.lag)*(1-exp(-dt*29.7))
@@ -100,7 +78,7 @@ export function bankWings(f,dt,bank,speed,k,stiff,inertia,area,turnPower){
  const moment=clamp(diff,-.733,.733)*response
  wings.moment=moment
  wings.trim=clamp(wings.trim+dt*(2.45*error-1.6*wings.trim),-.37,.37)
- const rate=stiff/sqrt(inertia)
+ const rate=stiff*sqrt(rollResponse(f,area)/inertia)
  // Control is differential lift. The tail and body damp the roll; an
  // asymmetric load continues to rotate the bird after input stops.
  const accel=(157*moment+84*error)*rate*rate
@@ -130,10 +108,12 @@ export function readWings(f,dt){
   l.weight*=decay;r.weight*=decay
   l.lag*=decay;r.lag*=decay
   l.drag*=decay;r.drag*=decay
+  l.twist*=decay;r.twist*=decay
   f.wings.trim*=decay
   f.wings.efficiency=1
  }
  a.leftLoad=l.load;a.rightLoad=r.load
  a.leftDrag=l.drag;a.rightDrag=r.drag
  a.leftLag=l.lag;a.rightLag=r.lag
+ a.leftTwist=l.twist;a.rightTwist=r.twist
 }

@@ -1,5 +1,5 @@
 import {MathUtils} from 'three'
-import {sideUnit,deepUnit} from './footwork'
+import {sideUnit,deepUnit,ankle} from './footwork'
 const {abs,sin,cos,PI,max,min}=Math
 const {damp,smoothstep:ease,lerp,clamp}=MathUtils
 const bell=x=>sin(PI*clamp(x,0,1))**2
@@ -88,6 +88,72 @@ function jumpPose(h,m){
  }
 }
 
+// The central hatch runs six millimetres above the frame. Work in
+// metres so a small foot doesn't hang below the wire during a swing.
+const curve=x=>x*(.331+.669*x)
+const loadArc=(u,start,end)=>.63*ease(u,start,end)+.37*clamp((u-start)/(end-start),0,1)
+function overhead(a,h,leg,k,flight,step){
+ const b=a.b,s=h.ceiling,o=a.obj
+ const elapsed=(a.footCycle?.aloft||0)+(a.footCycle?.dt||0)
+ const drop=a.inAir&&!flight.supportRadius
+ const eta=flight.landingTime??2
+ const opening=drop?loadArc(elapsed,-.002,.077):0
+ const enter=a.inAir&&!drop
+ const catchTime=enter?1-ease(eta,-.009,.095):1
+ const free=drop?1-ease(elapsed,.064,.207):1
+ const grip=leg.curl
+ if(enter)leg.curl=lerp(grip,.074+.926*curve(catchTime),ease(s,.493,.863))
+ if(drop)leg.curl=lerp(grip,lerp(.071,leg.barLast??1,curve(1-opening)),free)
+ else leg.barLast=leg.curl
+ leg.barRadius=lerp(a.support||.022,.005,ease(s,.37,.756))
+ if(!o?.position)return
+ const {x,y,z}=o.position,yaw=o.rotation.y
+ if(y<1.6||z<2.31||z>4||abs(x)>.94||abs(sin(yaw))<.8)return
+ const select=sin(yaw)>0?1:-1
+ const path=leg.heldBar??(leg.heldBar={})
+ if(drop&&path.step){
+   const keep=1-ease(elapsed,.001,.137)
+   const flow=elapsed*Math.exp(-42*elapsed)
+   leg.x=lerp(leg.x,path.x+flow*path.vx,keep)
+   leg.z=lerp(leg.z,path.z+flow*path.vz+select*(path.at-x)/deepUnit[b],keep)
+   leg.yaw=lerp(leg.yaw,path.yaw,keep)
+   leg.toe=lerp(leg.toe,path.toe,keep)
+   leg.lift=lerp(leg.lift,path.lift,keep)
+ }else if(!drop){
+   const rate=path.step&&step?ease(leg.lift,.078,.547)/max(.002,a.footCycle.dt):0
+   path.vx=clamp(rate*(leg.x-(path.x??0)),-31,31)
+   path.vz=clamp(rate*(leg.z-(path.z??0)),-4.74,4.74)
+   path.step=step;path.x=leg.x;path.z=leg.z;path.at=x
+   path.yaw=leg.yaw;path.toe=leg.toe;path.lift=leg.lift
+ }
+ if(s<.736)return
+ let slide=k*ankle[b]+sideUnit[b]*leg.x
+ const reach=deepUnit[b]*leg.z
+ const across=step||drop&&path.step?x+select*reach:Math.round(x/.076)*.076
+ const depth=z+select*slide
+ const panel=.006*(1-ease(abs(across),.376,.451))*ease(depth,2.77,2.814)*(1-ease(depth,3.49,3.534))
+ const fold=PI*(1-s),pivot=.5*(height[b]+.053)
+ const hold=ease(s,.804,.946)*(drop?1-ease(elapsed,.014,.061):1)
+ if(!drop)leg.barHeight=y
+ const fall=drop?y-(leg.barHeight??y):0
+ if(drop){
+   const shift=slide*(cos(fold)-1)+sin(fold)*(pivot+panel-fall)
+   const pin=shift*(1-ease(elapsed,.002,.048))
+   leg.x+=pin/sideUnit[b]
+   slide+=pin
+ }
+ const raise=(slide*sin(fold)-pivot*(1-cos(fold))+fall-panel)/max(.4,cos(fold))
+ const room=enter?.012*ease(eta,.038,.108):0
+ leg.barLift=hold*(raise+room)
+ if(drop&&raise>0)leg.barLift=max(leg.barLift,raise*ease(s,.824,.943))
+ leg.barSpin=fold*ease(s,.804,.946)*(drop?1-ease(elapsed,.026,.072):1)
+ if(!step&&!(drop&&path.step)){
+   const lateral=-slide*cos(fold)+sin(fold)*(pivot-leg.barLift)
+   const target=(across-x-lateral*cos(yaw))/sin(yaw)
+   leg.z=lerp(leg.z,target/deepUnit[b],hold)
+   leg.yaw+=hold*Math.atan2(-select*cos(yaw),abs(sin(yaw)))
+ }
+}
 function hang(a,h,m,flight,t){
  const b=a.b,s=h.ceiling
  const dx=-clamp(flight.grabX||0,-1,1)*stride[b]
@@ -97,27 +163,37 @@ function hang(a,h,m,flight,t){
  h.cross=u
  const lead=abs(dx)>.001?Math.sign(dx):h.side
  const carry=ease(u,.21,.74),step=abs(dx)+abs(dz)>.001?1:0
- const move=step*bell(u)
- const sway=step*sin(2*PI*u)*lead
+ // A mid-step release clears the physics command immediately. Retain
+ // the load from the last supporting foot until the body has rolled off.
+ const loose=a.inAir&&!flight.supportRadius
+ const trail=h.stern??(h.stern={move:0,sway:0,dx:0,dz:0,lead:0})
+ if(!loose){
+   trail.move=step*bell(u)
+   trail.sway=step*sin(2*PI*u)*lead
+   trail.dx=dx;trail.dz=dz;trail.lead=lead
+ }
+ const decay=loose?1-ease((a.footCycle?.aloft||0)+(a.footCycle?.dt||0),.003,.128):1
+ const move=trail.move*decay,sway=trail.sway*decay
  const wave=sin(t*3.371+a.phase)
  const shift=sin(t*2.568+a.phase)
- h.angle=folded[b]-.095*move+.047*wave+.077*(dz/.076)*move
+ h.angle=folded[b]-.095*move+.047*wave+.077*(trail.dz/.076)*move
  m.rock+=s*(.128*sway+.059*shift)
  m.stow=lerp(m.stow,.489*sway,s)
  m.rise+=s*(.014+.018*wave-.026*move)
  m.nod+=s*(.088*shift+.166-.083*move)
- m.tilt+=s*(.19*lead*move+.142*wave)
+ m.tilt+=s*(.19*trail.lead*move+.142*wave)
  m.puff+=s*(.141+.067*shift)
- m.pelvis+=s*(.147*sway-.143*dx/.093*move)
+ m.pelvis+=s*(.147*sway-.143*trail.dx/.093*move)
  m.transfer=lerp(m.transfer,.294*sway,s)
- m.translate+=s*(.053*wave+.086*dz/.076*move)
+ m.translate+=s*(.053*wave+.086*trail.dz/.076*move)
  m.hop*=1-s
  for(let i=0;i<2;i++){
    const k=i?1:-1,w=m.wings[i],leg=m.legs[i],first=k===lead
-   const start=first?.068:.533,end=first?.438:.914
-   const where=ease(u,start,end)
+   const start=b===5?(first?.068:.533):(first?.102:.59),end=b===5?(first?.438:.914):(first?.405:.887)
+   const where=ease(u,start+(b===5?0:.028),end-(b===5?0:.028))
    const toe=clamp((u-start)/(end-start),0,1)
-   const release=step*ease(toe,0,.214)*(1-ease(toe,.783,1))
+   const release=b===5?step*ease(toe,0,.214)*(1-ease(toe,.783,1)):
+     step*loadArc(u,first?0:.501,first?.216:.717)*(1-loadArc(u,first?.282:.784,first?.499:1))
    const free=step*sin(PI*toe)**1.39
    const x=(dx*(where-carry)+k*.026*height[b]*free)/sideUnit[b]
    const z=dz*(where-carry)/deepUnit[b]
@@ -127,7 +203,8 @@ function hang(a,h,m,flight,t){
    leg.toe=lerp(leg.toe,.372*sin(2*PI*toe)*release,s)
    leg.lift=lerp(leg.lift,.954*free,s)
    leg.yaw=lerp(leg.yaw,-k*.216*free,s)
-   leg.curl=lerp(leg.curl,1-.864*release,s)
+   leg.curl=lerp(leg.curl,b===5?1-.864*release:.092+.908*curve(1-release),s)
+   if(b!==5)overhead(a,h,leg,k,flight,step)
    leg.take=lerp(leg.take,1-release,s)
    leg.hold*=1-s;leg.extend*=1-s;leg.tuck*=1-s
    leg.rest*=1-s;leg.kick*=1-s;leg.point*=1-s

@@ -39,6 +39,37 @@ function specimen(){
  const g={id:'a',t:0,flight:{flags:1,heading:0,drive:{},zone:1},players:new Map([['a',pilot]]),now(){return 123000+g.t*1000}}
  return {g,pilot,bone,actor,tape:new Take()}
 }
+test('Late wing extension records motion without backfilling hundreds of unchanged scale and visibility keys',()=>{
+ const {g,tape,bone}=specimen()
+ // First movement lands on slot zero after the ring has wrapped.
+ for(let n=0;n<670;n++){
+   g.t=n/60
+   if(n>=657){bone.position.x=.02*(n-656);bone.rotation.z=.12*(n-656)}
+   if(n>=661)bone.scale.y=.61
+   if(n>=664)bone.visible=false
+   tape.record(g)
+ }
+ const player=tape.actors.get('a')
+ const wing=player.body.find(k=>k.o===bone)
+ const at=frame=>{
+   const live=bone.position.x
+   player.apply(tape.locate((frame-tape.first)/60))
+   near(bone.position.x,Math.max(0,frame-656)*.02)
+   near(bone.quaternion.z,Math.sin(.06*Math.max(0,frame-656)))
+   near(bone.scale.y,frame<=660?1:frame>=661?.61:1-.39*(frame-660))
+   assert.equal(bone.visible,frame<663.5)
+   player.restore()
+   near(bone.position.x,live)
+   assert.ok(!bone.visible)
+ }
+ for(const i of [652.2,656.33,657,658,660.39,661.6,663.41,663.65,668.9])at(i)
+ const buffers=Object.values(wing).filter(x=>ArrayBuffer.isView(x)&&x.length>40)
+ assert.ok(buffers.length>=2,'Rigid pose should not force storage of all scale keys')
+ // A slot that precedes the first movement but is inside the
+ // recording window is read from the initial pose, not prefilled.
+ for(const a of buffers)assert.ok(a.slice(-12).every(x=>x===0))
+})
+
 test('Replay interpolates joints over a wrap and returns body, visibility, uniforms and toe curls to their live values',()=>{
  const {g,tape,pilot,bone,actor}=specimen()
  actor.obj.visible=false
@@ -81,4 +112,23 @@ test('Tape remains bounded, breaks rather than gliding through a teleport, and r
  g.players.clear();g.t+=.1;tape.record(g)
  assert.equal(tape.actors.size,0)
  tape.clear();assert.equal(tape.duration,0)
+})
+
+test('The blink, fixation and free feather edge of both wings are replayed at the recorded time',()=>{
+ const {g,tape,actor}=specimen()
+ const u=()=>({value:new Vector4(0,0,0,0)})
+ actor.eyes=[{gaze:u(),veil:u()},{gaze:u(),veil:u()}]
+ actor.wings=[{web:u()},{web:u()}]
+ const vectors=actor.eyes.flatMap(e=>[e.gaze,e.veil]).concat(actor.wings.map(w=>w.web)).map(q=>q.value)
+ tape.record(g)
+ g.t=.1
+ for(const [j,v]of vectors.entries())v.set(.32+j,-.18,.81,.04)
+ tape.record(g)
+ const pilot=tape.actors.get('a')
+ pilot.apply(tape.locate(.025))
+ for(const [j,v]of vectors.entries()){
+  near(v.x,.08+.25*j);near(v.y,-.045);near(v.z,.2025);near(v.w,.01)
+ }
+ pilot.restore()
+ for(const [j,v]of vectors.entries()){near(v.x,.32+j);near(v.y,-.18);near(v.z,.81);near(v.w,.04)}
 })

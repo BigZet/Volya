@@ -109,7 +109,9 @@ network('A direct city jump enables outdoor powers and races but leaves the orig
  assert.ok(!b.s.open&&!b.x.ready)
  a.send({t:'skill'})
  b.send({t:'party',op:'open',mode:'race'})
- await until(()=>a.all.some(m=>m.t==='act'&&m.a==='skill')&&b.all.some(m=>m.t==='party'||m.text?.includes('дверцу клетки')))
+ await until(()=>a.all.some(m=>m.t==='act'&&m.a==='skill')&&
+   b.all.some(m=>m.t==='party'||m.text?.includes('дверцу клетки'))&&
+   a.all.some(m=>m.t==='party'&&m.op==='state'&&m.data.mode==='race'))
  assert.equal(a.all.find(m=>m.t==='act'&&m.a==='skill').data.mode,'scan')
  assert.ok(a.all.some(m=>m.t==='party'&&m.op==='state'&&m.data.mode==='race'&&m.data.phase==='lobby'))
 })

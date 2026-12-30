@@ -22,6 +22,7 @@ export function wingInput(w,d,b,k,grade=0){
  w.lag=damp(w.lag||0,clamp(finite(lag,0),-.21,.21),93,dt)
  w.stress=clamp(finite(lift,1),0,2.2)
  w.shear=clamp(finite(drag,0),-1,1)
+ w.gradient=clamp(finite(side?d?.rightTwist:d?.leftTwist,0),-1,1)
 }
 
 // Unit-mass damped hinge following a piecewise LINEAR angular command.
@@ -71,6 +72,7 @@ export function bend(c,w,air,k){
  const force=inFlight*(load+.311*rising-.148*cross)
  const stress=c.strain=clamp(force,-1.16,1.37)
  const resistance=inFlight*(drag+.129*cross)
+ const gradient=inFlight*(w.gradient||0)*available*(1-.66*c.charge)
  const speed=stiffness[b]*(f.omega||60)
  const tension=1+.101*stress+.046*(airspeed-1)-.116*gather
  const omega=speed*tension
@@ -85,8 +87,8 @@ export function bend(c,w,air,k){
  // clears the uphill wing. Lift that shoulder through the first pull.
  const kick=(w.kick||0)*ease(span,.127,.78)*(1-ease(c.hand,.2,.91))
  const a=c.upper+.043*stress-.027*resistance+.134*rail+.604*kick
- const e=c.ulna+.084*stress-.021*resistance+.139*gather+.194*rail+.685*kick
- const m=c.hand+.142*stress+.048*resistance-.12*gather+.262*rail+.842*kick
+ const e=c.ulna+.023*gradient+.084*stress-.021*resistance+.139*gather+.194*rail+.685*kick
+ const m=c.hand+.119*gradient+.142*stress+.048*resistance-.12*gather+.262*rail+.842*kick
  const u=hinge(elastic.arm,a,1.908*omega,.703,dt,reset)
  const v=hinge(elastic.elbow,e,1.419*omega,.639,dt,reset)
  const h=hinge(elastic.wrist,m,1.072*omega,.562,dt,reset)
@@ -105,12 +107,12 @@ export function bend(c,w,air,k){
  const pitch=c.pitch+.082*resistance-.063*stress+.135*gather+.042*velocity
  const roll=hinge(elastic.pitch,pitch,1.201*omega,.691,dt,reset)
  c.pitch=lerp(pitch,roll,.26*soft)
- c.washout=.089*stress+.185*velocity+.111*bend+.125*resistance
+ c.washout=.107*gradient+.089*stress+.185*velocity+.111*bend+.125*resistance
  c.wash+=c.washout
  c.hingePull=soft*clamp(.238*recoil+.328*stress-.193*resistance,-.524,.681)
  c.fluting=.15*gather+.034*resistance-.022*velocity
- c.flex+=.089*stress+.209*bend-.064*velocity
- c.fingerCurl=.157*stress+.32*bend-.191*velocity+.043*resistance
+ c.flex+=.046*gradient+.089*stress+.209*bend-.064*velocity
+ c.fingerCurl=.103*gradient+.157*stress+.32*bend-.191*velocity+.043*resistance
  // First primaries spread under high bending stress. The fan closes
  // behind the wrist in the non-propulsive part of recovery.
  const spread=c.slots*spreadFactor[b]*(1+.249*stress-.17*velocity-.092*resistance)

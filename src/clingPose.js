@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {V} from './geo'
 import {billTip} from './duetPose'
-const {abs,sin,cos,hypot,max,PI}=Math
+const {abs,sin,cos,hypot,max,min,PI}=Math
 const {lerp:mix,smoothstep:ease,clamp}=T.MathUtils
 const step=[.124,.094,.078,.106,.114,.098]
 const gap=[.095,.071,.056,.078,.084,.102]
@@ -52,9 +52,10 @@ export function scrabble(a,m,flight){
  const b=a.b,s=a.clamber??(a.clamber={delta:V(),target:V(),pads:[{p:V()},{p:V()}],side:1})
  const active=s.weight=clamp(flight?.climb||0,0,1)
  m.cling=s
- if(active<.0001){
+ if(!active){
    s.delta.set(0,0,0)
-   s.phase=s.catch=s.gape=s.lock=s.reach=0
+   s.phase=s.catch=s.gape=s.lock=s.reach=s.wired=0
+   for(const p of s.pads)p.attached=false
    return
  }
  const x=flight.grabX||0,y=flight.grabY||0
@@ -66,8 +67,13 @@ export function scrabble(a,m,flight){
  const forward=abs(x)>.271?Math.sign(x):s.side
  const distance=flight.gripDistance||gap[b]
  const grid=wireGrid(a,s,distance)
+ const dt=a.footCycle?.dt||1/60
+ const eta=flight.landingTime??2
+ const wired=s.wired=grid?(s.wired||0)+dt:0
+ const join=grid?ease(wired,0,min(.059,wired+max(0,a.inAir?eta:0))):0
  const depth=grid?.depth||distance
- const rail=grid?(grid.space===.047?.0032:.0052):.004
+ const cord=grid?.space===.047
+ const rail=grid?(cord?.0032:grid.space===.515/7?.0053:grid.space===.87/11?.0051:.0052):.004
  // Use the same centre-of-mass curve as the actual traversal. The
  // first foot advances a little earlier to clear the supporting one.
  const carry=.789*ease(phase,.23,.571)+.211*ease(phase,.45,.79)
@@ -97,9 +103,10 @@ export function scrabble(a,m,flight){
    const k=i?1:-1,p=s.pads[i],leg=m.legs[i],w=m.wings[i]
    const first=k===forward
    const lo=first?.279:.431,hi=first?.527:.719
-   const advance=ease(phase,lo,hi)
+   const wiredPad=b!==5&&!!grid
+   const advance=wiredPad?ease(phase,lo+.021,hi-.021):ease(phase,lo,hi)
    const toe=clamp((phase-lo)/(hi-lo),0,1),high=sin(PI*toe)**1.234
-   const release=block(phase,lo-.031,lo+.047,hi-.07,hi+.032)
+   const release=wiredPad?block(phase,lo-.137,lo+.037,hi-.044,hi+.14):block(phase,lo-.031,lo+.047,hi-.07,hi+.032)
    p.high=high;p.loose=release
    const x0=k*spacing[b]-dx*carry
    const start=nearest(grid,x0),end=nearest(grid,x0+dx)
@@ -114,7 +121,54 @@ export function scrabble(a,m,flight){
    p.swivel=.184*high*k
    leg.pinned=false;leg.wall=active
    leg.curl=mix(leg.curl,.921-.824*release,active)
-   leg.tuck*=1-active
+   p.grasp=p.straight=active;p.spin=0
+   if(b!==5&&a.inAir&&!p.attached&&eta<.23){
+     const angle=1-ease(eta,.003,.042)
+     leg.curl=mix(leg.curl,.058+.842*angle,ease(active,.018,.624))
+   }
+   if(b!==5&&a.inAir&&p.attached){
+     // The bar may leave the detection volume on the first frame of
+     // take-off. Keep its world contact until the talons unfold.
+     const time=p.age+=dt
+     const hold=1-ease(time,.018,.161)
+     const opening=ease(time,-.006,.065)
+     const here=a.obj.position,yaw=a.obj.rotation.y
+     const xx=p.x-here.x,zz=p.z-here.z
+     p.spin=p.fixedYaw-yaw
+     const clear=.012*ease(time,.018,.068)
+     p.p.set(xx*cos(yaw)-zz*sin(yaw)+clear*sin(p.spin),p.y-here.y,
+       xx*sin(yaw)+zz*cos(yaw)+clear*cos(p.spin))
+     p.pitch=p.fixedPitch
+     p.swivel=p.fixedSwivel
+     p.roll=p.fixedRoll
+     p.grasp=hold
+     p.straight=1-ease(time,.027,.156)
+     leg.curl=mix(leg.curl,mix(.059,p.load,(1-opening)*(1-.679*opening)),hold)
+     leg.barRadius=mix(.008,p.radius,hold)
+   }else if(wiredPad){
+     const fresh=x0+dx*advance
+     p.p.x=mix(fresh,mix(start,end,advance),join)+k*.112*step[b]*high
+     p.p.y+=k*(spacing[b]*.893-.014)*shared*join
+     const reach=cord?.009*ease(high,.013,.342):0
+     p.p.z=mix(-distance+.004,-depth+rail,join)+step[b]*.223*high+reach
+     if(a.inAir)p.p.z+=join*.008*ease(eta,.013,.069)
+     p.pitch=mix(1.472,.5*PI,join)-(cord?.181:.317)*high
+     if(cord)p.swivel*=.729
+     p.roll=-k*mix(.623,.5*PI,join)-.183*k*high-.132*x*hang*high
+     const close=a.inAir?.22*(1-ease(eta,.005,.052)):.22+.78*ease(a.landingAge,-.004,.063)
+     const wrap=mix(.059,.058+.942*(1-release)*(1-.64*release),close)
+     leg.curl=mix(leg.curl,wrap,join)
+     leg.barRadius=mix(mix(a.support||.022,.008,active),rail,join)
+     if(!a.inAir){
+       const here=a.obj.position,yaw=a.obj.rotation.y
+       p.x=here.x+p.p.x*cos(yaw)+p.p.z*sin(yaw)
+       p.y=here.y+p.p.y
+       p.z=here.z-p.p.x*sin(yaw)+p.p.z*cos(yaw)
+       p.fixedYaw=yaw;p.fixedPitch=p.pitch;p.fixedSwivel=p.swivel;p.fixedRoll=p.roll
+       p.attached=true;p.age=0;p.load=leg.curl;p.radius=rail
+     }
+   }else if(!a.inAir)p.attached=false
+   leg.tuck*=1-max(active,p.grasp)
    leg.hold*=1-active
    w.puff+=active*(.224+.299*high+.341*stroke)
    w.shiver+=.188*active*k*high
@@ -125,17 +179,23 @@ export function scrabble(a,m,flight){
 // has -Z towards the forward toes and +Y normal to the surface.
 export function wallPad(a,i,p){
  const s=a.manner.cling
+ const dy=a.manner.legs?.[i]?.barLift
+ if(dy)p.add(spot.set(0,dy,0).applyQuaternion(inverse.copy(a.root.quaternion).invert()).divide(a.root.scale))
  if(!s.weight)return
  const v=s.pads[i].p,scale=a.root.scale
  spot.copy(v).sub(a.root.position).applyQuaternion(inverse.copy(a.root.quaternion).invert()).divide(scale)
- p.lerp(spot,s.weight)
+ p.lerp(spot,s.pads[i].grasp)
 }
 export function wallAngle(a,i,out){
  const s=a.manner.cling
+ const spin=a.manner.legs?.[i]?.barSpin
+ if(spin)out.premultiply(quat.setFromEuler(face.set(0,0,spin,'XYZ')))
  if(!s.weight)return
  const p=s.pads[i]
- quat.setFromEuler(face.set(p.pitch,p.swivel,p.roll,'ZXY')).premultiply(inverse.copy(a.root.quaternion).invert())
- out.slerp(quat,s.weight)
+ quat.setFromEuler(face.set(p.pitch,p.swivel,p.roll,'ZXY'))
+ if(p.spin)quat.premultiply(inverse.setFromEuler(face.set(0,p.spin,0,'XYZ')))
+ quat.premultiply(inverse.copy(a.root.quaternion).invert())
+ out.slerp(quat,p.straight)
 }
 export function hookBill(a){
  const s=a.manner.cling

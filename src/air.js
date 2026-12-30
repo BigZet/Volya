@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {strokeWork} from './wingDynamics'
 import {surfaceFlight} from './surfaceFlight'
-import {supportFactor} from './wingPulse'
+import {fromGlide,toGlide,supportFactor} from './wingPulse'
 import {freeFlight} from './flightPolar'
 import {initAir,finishBeat,planforms,rise} from './airSense'
 import {clamp,birds,vortex} from './shared'
@@ -17,7 +17,6 @@ const profiles=[
  [12.15,11.8,1.11,7.01,3.84,1.64,4.52,1.04],
  [7.75,9.52,1.49,4.73,2.88,1.24,5.23,.706],
  [1.21,4.04,3.47,.994,.957,.55,12.93,.138]]
-const agility=[.942,1.065,1.16,.986,.96,1]
 export function neutral(f){
  f.room=1
  f.drive={phase:0,rate:0,path:0,look:0,brake:0,impact:0,cruise:0,span:1,reach:0,supportRadius:0,leftRoom:1,rightRoom:1}
@@ -74,6 +73,8 @@ export function land(f,y){
 }
 function beat(f,fast,assist){
  const a=f.drive
+ f.entryGlide=f.releaseStroke?0:f.glide
+ f.recoveryGlide=null
  f.stroke=f.releaseStroke||0;f.strokes++;f.assisted=assist
  f.firstPulse=f.releaseStroke?f.flightKick:0
  f.releaseStroke=f.flightKick=0
@@ -85,13 +86,14 @@ function beat(f,fast,assist){
  f.baseEffort=clamp(effort*(1+.064*rise(f.lean*f.lean,.12,.32)+.067*rise(a.push,.11,.874))*(1-.117*fatigue),.624,1.3)
  f.effort=f.baseEffort;f.muscleFill=1
  const reach=rise(trim,.48,1.29),muscle=1-.09*rise(a.push,.08,.936)
- f.duration=planforms[f.b][0]*(fast?.843:1)*muscle*(1+.165*reach+.083*f.brake+.117*fatigue)
+ f.duration=max(.136,f.airframe.period*(fast?.843:1)*muscle*
+   (1+.165*reach+.083*f.brake+.117*fatigue-.048*(1-f.massProperties.fraction)))
  f.period=f.duration
  f.queued=!!f.buffered;f.buffered=0;f.flaps=f.duration*.73
  a.rate=circle/f.duration;a.phase=circle*f.stroke
  f.command=.13
  const work=(fast?.0424:.0218)*(assist?.656:1)*f.wingCost*(1+.127*rise(f.lean*f.lean,.12,.58)+.034*(a.load||0))
- f.strokeCost=f.slip||f.updraft||f.draft?0:work
+ f.strokeCost=f.slip||f.updraft?0:work*(1-.38*f.wake.through)
  f.energy=clamp(f.energy-f.strokeCost*(f.pulse?.545:1),0,1)
  f.on('beat',assist?.58:fast?1:.86)
 }
@@ -100,9 +102,10 @@ export function integrate(f,dt,keys,s){
  const {p,v,zone,drive:a}=f
  const indoor=!zone,small=f.caged
  const [trim,g,,climb,,walkSpeed,turn,sink]=profiles[small?3:zone]
- const b=f.b,stiff=agility[b]*(1+.09*(f.stats?.skills.turn||0))
+ const b=f.b,properties=f.massProperties
+ const stiff=f.airframe.agility*(1+.09*(f.stats?.skills.turn||0))
  const hunger=1-step(f.stats?.food??100,0,25)
- f.wingCost=(1-.12*(f.stats?.skills.wing||0))*(1+.377*hunger+.276*(f.cargo||0)+.341*(f.toyWeight||0))
+ f.wingCost=(1-.12*(f.stats?.skills.wing||0))*(1+.377*hunger)*properties.cost
  f.severelyTired=f.energy<.031||!!f.severelyTired&&f.energy<.156
  if(!f.severelyTired)f.toldExhaustion=false
  if(f.severelyTired&&f.fly&&!f.toldExhaustion){f.on('tired');f.toldExhaustion=true}
@@ -162,9 +165,11 @@ export function integrate(f,dt,keys,s){
  const rotate=clamp(heading*(1-exp(-turnRate*dt)),-limit,limit)
  f.heading=shortest(f.heading+rotate)
  const velocity=hypot(v.x,v.z)
- const size=birds[b].speed,load=clamp(1-(f.cargo||0)*.164-.196*(f.toyWeight||0),.69,1)
+ const size=birds[b].speed,load=properties.freedom
  const exit=small&&f.doorOpen&&forward>.13&&abs(p.x)<.61?step(3.5-p.z,0,1.15)*step(cos(t),.67,.921):0
- const cruise=m(trim,small?profiles[0][0]:trim,exit)*size*load
+ const scale=m(trim,small?profiles[0][0]:trim,exit)
+ properties.scale=profiles[1][0]/scale
+ const cruise=scale*size*load
  const speed=velocity/cruise
  f.updraft=false
  let thermal=0
@@ -213,6 +218,7 @@ export function integrate(f,dt,keys,s){
     beat(f,f.fast||!!keys.run&&f.energy>.104,!flapRequested)
   }
   let thrust=0
+  if(f.stroke<0)f.glide=damp(f.glide,1,14.5,dt)
   f.sustain=1;f.flapRise=f.flapRun=0
   if(f.stroke>=0){
    const start=f.stroke
@@ -222,7 +228,13 @@ export function integrate(f,dt,keys,s){
    const end=f.stroke
    // Integrate a continuous, asymmetric downstroke. Upstroke is recovery.
    thrust=strokeWork(f,start,end)
-   f.sustain=supportFactor(start,end)
+   // A catch out of steady gliding is a lift of the wrist before the
+   // power arc. Do not recover to a high elbow after the last stroke:
+   // commit once at reversal, so late key events never teleport it.
+   if(end>=.674&&f.recoveryGlide==null)
+     f.recoveryGlide=Number(f.severelyTired||!(flapRequested||shouldHelp||controlled))
+   f.glide=f.entryGlide*fromGlide(end)+(f.recoveryGlide||0)*toGlide(end)
+   f.sustain=m(supportFactor(start,end),1,f.glide)
    if(f.pulse){
     // A tap gives a shallow catch. Holding through the downstroke puts
     // extra work into that same beat, never another automatic one.
@@ -235,10 +247,17 @@ export function integrate(f,dt,keys,s){
     f.energy=clamp(f.energy-work,0,1)
    }
    a.phase=circle*end
-   if(end>=.999999){f.stroke=-1;if(!(flapRequested||shouldHelp||controlled))a.rate=0}
+   if(end>=.999999){
+     f.stroke=-1
+     if(!(flapRequested||shouldHelp||controlled))a.rate=0
+     else if(f.overrun>0){
+       // The next muscle budget belongs to the next physics step, but
+       // the wrist has already crossed the seam by the leftover time.
+       a.phase=circle*min(.17,f.overrun/f.duration)
+       if(f.recoveryGlide)f.glide=fromGlide(a.phase/circle)
+     }
+   }
   }else f.overrun=0
-  const gliding=f.stroke<0&&(f.severelyTired||!(up&&keys.assist!==2||f.queued))
-  f.glide=damp(f.glide,gliding?1:0,gliding?14.5:23,dt)
   f.tuck=damp(f.tuck,down&&forward>.14?1:0,9,dt)
   const check=move<.068&&!down&&!keys.up&&!f.freeAim&&(f.precise||indoor)
   const feather=check?(f.precise?.39:.237)*rise(speed,.14,.72):0
@@ -253,8 +272,10 @@ export function integrate(f,dt,keys,s){
   const aim=climbBias*max(0,forward)
   if(f.dash<=0)freeFlight(f,dt,g,cruise,climb,sink,stiff,turn,forward,side,down,pressing,airBrake,thrust,aim,thermal,paceBoost,nearSurface,load,hunger)
  }
- const tired=f.fast&&!f.slip&&!f.updraft&&!f.draft
- const recovery=tired?-.115*f.wingCost:!f.fly?.248*(1-.44*hunger):f.updraft?.398:f.draft?.155:f.stroke>=0?-.005:-f.glide*.0024*f.wingCost
+ const tired=f.fast&&!f.slip&&!f.updraft
+ const saving=f.draft>0?f.wake.through:0
+ const recovery=tired?-.115*f.wingCost*(1-.424*saving):!f.fly?.248*(1-.44*hunger):f.updraft?.398:
+  f.stroke>=0?-.005:f.glide*(.086*saving-.0024*f.wingCost)
  f.energy=clamp(f.energy+dt*recovery,0,1)
  f.speed=hypot(v.x,v.z);f.cruise=cruise
  a.strideSpeed=(f.fast?29.5:19.6)*stiff*clamp(f.speed/(walkSpeed*size*(f.fast?1.61:1)),.58,1.29)
@@ -282,5 +303,6 @@ export function integrate(f,dt,keys,s){
  }
  a.brake=f.brake
  a.look=clamp(shortest(f.gaze-f.heading+f.orbit),-1.01,1.01)
+ a.freeAim=!!f.freeAim
  a.span=clamp(1-.368*f.tuck+.076*f.flare,.55,1)
 }

@@ -2,16 +2,23 @@ import {tiered} from './birdLod'
 import * as T from 'three'
 import {chestPose} from './breast'
 import {V,rng} from './geo'
-const {abs,sin,max,min}=Math
-const {damp,clamp,smoothstep}=T.MathUtils
+import {plumeState,plumeStep} from './quillFlow'
+import {growth,motion,flexion} from './quillBend'
+const {abs}=Math
+const {clamp,smoothstep}=T.MathUtils
 
-// Each feather carries one pivot and one unit hinge. All points belonging
-// to one vane receive the same rotation, even when its neighbours lift at
-// different rates. Values are baked once and shared between individuals.
+// Each feather carries one pivot, hinge and outward normal. The two
+// packed byte attributes store its fixed frame, flex and skin region.
+// All instances of a species share the same immutable buffers.
 export function follicles(geometry,foot,layout){
  const pos=geometry.attributes.position,ns=geometry.attributes.normal
  const roots=new Float32Array(pos.count*4)
- const axis=new Int16Array(pos.count*4),uv=new Int16Array(pos.count*2)
+ const axis=new Int16Array(pos.count*4),uv=new Int16Array(pos.count*4)
+ const joint=new Int16Array(pos.count*4),range=8/foot
+ const pack=v=>Math.round(clamp(v*range,-1,1)*32767)
+ const fore=V(),middle=V(),width=V(),front=V(),aft=V()
+ const scan=foot===.614&&!!geometry.attributes.uv
+ const facing=new Int8Array(pos.count*4),bed=new Uint8Array(pos.count*4)
  const root=V(),tip=V(),normal=V(),cross=V(),p=V()
  const rnd=rng(8814)
  let first=0,blade=0
@@ -21,12 +28,49 @@ export function follicles(geometry,foot,layout){
   root.fromBufferAttribute(pos,first).add(p.fromBufferAttribute(pos,first+cols-1)).multiplyScalar(.5)
   tip.fromBufferAttribute(pos,first+count-1).add(p.fromBufferAttribute(pos,first+count-cols)).multiplyScalar(.5).sub(root)
   normal.fromBufferAttribute(ns,first).add(p.fromBufferAttribute(ns,first+cols-1)).normalize()
-  const length=tip.length()/foot
+  // A few patches at the top of the scan are modelled on the undersides
+  // of overlapping vanes. Their normals point into the cranium. Keep the
+  // original shaft profile but transport that profile onto the poll.
+  if(scan&&root.y>.553&&root.z<-.048){
+   const out=front.set(root.x*1.14,root.y-.53,.85*(root.z+.142)).normalize()
+   const gain=(1-smoothstep(normal.dot(out),.18,.733))*smoothstep(root.y,.553,.569)
+   if(gain>0){
+    const shift=aft.copy(normal).lerp(out,gain).normalize().sub(normal)
+    normalizeScan(ns,first,count,shift,p)
+    normal.add(shift).normalize()
+   }
+  }
+  // The first two segments are enough to integrate the final one.
+  // Store offsets from the preceding row, never absolute coordinates.
+  fore.fromBufferAttribute(pos,first+cols).add(p.fromBufferAttribute(pos,first+2*cols-1)).multiplyScalar(.5).sub(root)
+  if(rows===4)middle.fromBufferAttribute(pos,first+2*cols).add(p.fromBufferAttribute(pos,first+3*cols-1)).multiplyScalar(.5).sub(root).sub(fore)
+  else middle.set(0,0,0)
+  const span=tip.length(),length=span/foot
   cross.crossVectors(tip,normal).normalize()
   const response=cross.lengthSq()>.8?
     (.46+.516*smoothstep(length,.003,.026))*(.691+rnd()*.309):0
   if(!response)cross.set(1,0,0)
   const jitter=2*rnd()-1
+  const room=clamp(tip.dot(normal)*5.18/(span||1),0,1)
+  const soft=1-smoothstep(length,.009,.063)
+  // Some atlas filaments follow the same direction as their basal edge.
+  // Leave very oblique and needle-thin roots flatter to prevent inversion.
+  width.fromBufferAttribute(pos,first+cols-1).sub(p.fromBufferAttribute(pos,first))
+  const slender=width.length()/(span||1)
+  let stable=smoothstep(abs(width.normalize().dot(cross)),.021,.34)*(.235+.765*smoothstep(slender,.016,.049))
+  // Very oblique final triangles occur in the broadest breast vanes.
+  // Limit their lateral twist where neighbouring rows almost overlap.
+  if(scan&&cols===3&&length>.048&&root.y<.402){
+   const at=first+8
+   p.fromBufferAttribute(pos,at)
+   front.fromBufferAttribute(pos,at+2).sub(p)
+   aft.fromBufferAttribute(pos,at+3).sub(p)
+   const area=width.crossVectors(front,aft).lengthSq()
+   stable*=.19+.81*smoothstep(area/(front.lengthSq()*aft.lengthSq()||1),.0022,.0108)
+  }
+  // barbST.zw + shaftJoint.w hold the second offset, saving a vertex
+  // slot for the full atlas material. A negative clearance marks a two-column filament.
+  const ux=pack(fore.x),uy=pack(fore.y),uz=pack(fore.z),vx=pack(middle.x),vy=pack(middle.y),vz=pack(middle.z)
   for(let n=0;n<count;n++){
    const ix=first+n
    roots[4*ix]=root.x;roots[4*ix+1]=root.y;roots[4*ix+2]=root.z
@@ -35,54 +79,89 @@ export function follicles(geometry,foot,layout){
    axis[4*ix+1]=Math.round(32767*cross.y)
    axis[4*ix+2]=Math.round(32767*cross.z)
    axis[4*ix+3]=Math.round(32767*jitter)
-   uv[2*ix]=Math.round(32767*(2*(n%cols)/(cols-1)-1))
-   uv[2*ix+1]=Math.round(32767*Math.floor(n/cols)/(rows-1))
+   facing[4*ix]=Math.round(127*normal.x)
+   facing[4*ix+1]=Math.round(127*normal.y)
+   facing[4*ix+2]=Math.round(127*normal.z)
+   facing[4*ix+3]=(cols===2?-1:1)*(1+Math.round(126*room))
+   bed[4*ix+2]=Math.round(255*soft)
+   bed[4*ix+3]=Math.round(255*stable)
+   const row=Math.floor(n/cols)
+   if(row>1){joint[4*ix]=ux;joint[4*ix+1]=uy;joint[4*ix+2]=uz}
+   if(row>2){uv[4*ix+2]=vx;uv[4*ix+3]=vy;joint[4*ix+3]=vz}
+   uv[4*ix]=Math.round(32767*(2*(n%cols)/(cols-1)-1))
+   uv[4*ix+1]=Math.round(32767*row/(rows-1))
   }
   first+=count
  }
  tiered(geometry,'vanes')
+ geometry.setAttribute('shaftAir',new T.BufferAttribute(facing,4,true))
+ geometry.setAttribute('shaftBed',new T.BufferAttribute(bed,4,true))
  geometry.setAttribute('shaftBase',new T.BufferAttribute(roots,4))
  geometry.setAttribute('shaftAxis',new T.BufferAttribute(axis,4,true))
- geometry.setAttribute('barbST',new T.BufferAttribute(uv,2,true))
+ geometry.setAttribute('shaftJoint',new T.BufferAttribute(joint,4,true))
+ geometry.setAttribute('barbST',new T.BufferAttribute(uv,4,true))
 }
 
-const motion=`
-  vec3 fixedPivot=shaftBase.xyz;
-  vec3 fp=fixedPivot*featherUnit;
-  float rootPhase=fp.y*14.907-fp.z*7.29+abs(fp.x)*7.94;
-  float variation=shaftAxis.w;
-  float sideOfBird=clamp(fp.x*11.,-1.,1.);
-  float load=plumeWind.z;
-  float flutter=sin(plumeWind.x*26.71+rootPhase*1.536+variation*1.114);
-  float veil=sin(plumeWind.x*5.4-rootPhase+variation*.414);
-  float rise=plumeWind.y*(.74+.23*veil);
-  float torsion=shedding.z*sideOfBird;
-  float wake=load*(.028*flutter-.062+.021*sin(shedding.x-rootPhase*.426));
-  float crossAir=eddy.x*sideOfBird;
-  float stream=.53+.47*sin(eddy.w-rootPhase*1.889+variation);
-  wake+=crossAir*(.063+.112*stream)-eddy.y*(.045+.047*stream);
-  wake+=eddy.z*(.027+.112*stream)+abs(crossAir)*.025*flutter;
-  float bend=(rise+wake+.044*torsion+.084*shedding.y*sin(rootPhase*1.061+variation)+shedding.w);
-  bend*=shaftBase.w*(1.-plumeWind.w*.66);
-  bend-=plumeWind.w*(.059+.024*variation);
-  vec2 trig=vec2(sin(bend),cos(bend));
-  vec3 pivotAxis=shaftAxis.xyz;
-  objectNormal=turnVane(objectNormal,pivotAxis,trig);
-  bladeUV=vec3(barbST,variation);
-`
-const growth=`
-  attribute vec4 shaftBase;
-  attribute vec4 shaftAxis;
-  attribute vec2 barbST;
-  uniform vec4 plumeWind;
-  uniform vec4 eddy;
-  uniform vec4 shedding;
-  uniform float featherUnit;
-  varying vec3 bladeUV;
-  vec3 turnVane(vec3 arm, vec3 axis, vec2 sc) {
-    return arm*sc.y+cross(axis,arm)*sc.x+axis*dot(axis,arm)*(1.-sc.y);
+function normalizeScan(ns,first,count,shift,v){
+ for(let i=first;i<first+count;i++){
+   v.fromBufferAttribute(ns,i).add(shift).normalize()
+   ns.setXYZ(i,v.x,v.y,v.z)
+ }
+}
+
+// Attachment in a common bird-local frame. A feather under the eye, in
+// the naked macaw cheek, at a joint or tucked into a cuff catches much
+// less of the airstream. Keep all four weights fixed for the entire shaft.
+const prepared=new WeakSet()
+function tracts(b,frame){
+ const geo=b.fringe.geometry
+ if(prepared.has(geo))return
+ const {shaftBase,shaftBed,barbST,skinWeight,skinIndex}=geo.attributes
+ const p=b.profile
+ const neck=p?1-p.neckY/p.foot:.691,chin=p?1-p.chin/p.foot:.729
+ const eyeY=p?1-p.eye[1]/p.foot:.876,eyeZ=p?(p.eye[0]-p.center)/p.foot:-.262
+ const eyeR=p?p.eye[2]/p.foot:.0149
+ const data=shaftBed.array
+ for(let first=0;first<shaftBase.count;){
+  const count=barbST.getX(first+1)===0?12:6
+  const side=abs(shaftBase.getX(first)*frame.x)
+  const y=shaftBase.getY(first)*frame.x+frame.y,z=shaftBase.getZ(first)*frame.x+frame.z
+  const collar=chin+(neck-chin)*smoothstep(z,-.167,.057)
+  const crown=smoothstep(y,collar-.132,collar+.083)
+  const breast=(1-crown)*(1-smoothstep(z+.154*side,-.151,.063))
+  const eye=Math.hypot(y-eyeY,z-eyeZ)
+  let guard=.069+.931*smoothstep(eye/eyeR,1.44,3.54)
+  if(!p){
+   const cheek=(1-smoothstep(eye,.048,.095))*smoothstep(side,.038,.071)*(1-smoothstep(z,-.213,-.172))
+   guard*=1-.841*cheek
+   if(skinWeight&&skinIndex){
+    let joint=0
+    for(let i=0;i<4;i++){
+     const n=skinIndex.getComponent(first,i)
+     if((n>=3&&n<=7)||(n>=13&&n<=16))joint+=skinWeight.getComponent(first,i)
+    }
+    guard*=1-clamp(joint,0,1)
+   }
+  }else{
+   // The jaw and cere shade the adjacent throat from direct wind. Leave
+   // the short border in place while the cheek feathers move around it.
+   const by=1-y,bill=p.beakPivot[0]/p.foot,bridge=p.upper[3][3]/p.foot
+   const nearBill=1-smoothstep(z-frame.z,bill+.004,bill+.039)
+   const under=smoothstep(by,p.upper[0][0]/p.foot-.026,p.upper[0][0]/p.foot+.022)*
+     (1-smoothstep(by,p.chin/p.foot-.029,p.chin/p.foot+.019))
+   guard*=1-.97*under*nearBill*(1-smoothstep(side,.84*bridge,1.48*bridge))
   }
-`
+  guard*=1-.697*smoothstep(z,.169,.252)*(1-smoothstep(y,.16,.29))
+  for(let i=4*first;i<4*(first+count);i+=4){
+   data[i]=Math.round(255*crown)
+   data[i+1]=Math.round(255*breast)
+   data[i+3]=Math.round(data[i+3]*guard)
+  }
+  first+=count
+ }
+ prepared.add(geo)
+}
+
 const blade=`
   // The supple barbs lie at an angle to the rachis. Lose this detail
   // smoothly when the vane becomes smaller than a couple of pixels.
@@ -95,6 +174,17 @@ const blade=`
   fringeShade+=.059*(1.-smoothstep(.61,2.489,fwidth(groove)))*sin(groove);
   diffuseColor.rgb*=fringeShade;
 `
+const underSide=`#include <normal_fragment_begin>
+      // A filament is two-sided, but its normals come from the parent
+      // skin. A change of triangle winding must never flip that normal.
+      #ifdef DOUBLE_SIDED
+       normal*=faceDirection;
+      #endif
+      vec3 overcoatView=normalize(vViewPosition);
+      vec3 overcoatN=normalize(normal-1.42*min(0.,dot(normal,overcoatView))*overcoatView);
+      normal=overcoatN;`
+const filterDetail=`normal=normalize(mix(overcoatN,normal,.27+.73*detail));
+      #include <lights_physical_fragment>`
 function bind(m,state,flex){
  if(!m||m.userData.shared||state.seen.has(m))return
  state.seen.add(m)
@@ -103,12 +193,15 @@ function bind(m,state,flex){
    before.call(this,s)
    s.uniforms.plumeWind=state.wind
    if(flex){
-    s.uniforms.shedding=state.movement;s.uniforms.featherUnit=state.unit;s.uniforms.eddy=state.eddy
+    s.uniforms.shedding=state.movement;s.uniforms.featherFrame=state.frame;s.uniforms.eddy=state.eddy
+    s.uniforms.plumeCrest=state.crest;s.uniforms.plumeBreast=state.breast;s.uniforms.plumeMantle=state.mantle
     s.vertexShader=growth+s.vertexShader
       .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n'+motion)
-      .replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed=fixedPivot+turnVane(position-fixedPivot,pivotAxis,trig);')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\n'+flexion)
     s.fragmentShader='varying vec3 bladeUV;\n'+s.fragmentShader
       .replace('#include <color_fragment>','#include <color_fragment>\n'+blade)
+      .replace('#include <normal_fragment_begin>',underSide)
+      .replace('#include <lights_physical_fragment>',filterDetail)
    }
    s.fragmentShader='uniform vec4 plumeWind;\n'+s.fragmentShader
      .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
@@ -117,12 +210,13 @@ function bind(m,state,flex){
        roughnessFactor=mix(roughnessFactor,.452,.73*soaked);
      `)
  }
- m.customProgramCacheKey=()=>key+(flex?'-contour2': '-rain')
+ m.customProgramCacheKey=()=>key+(flex?'-contour6': '-rain')
 }
 
 export function furrow(b){
- const state=b.windFeathers={wind:{value:new T.Vector4()},movement:{value:new T.Vector4()},
-  eddy:{value:new T.Vector4()},unit:{value:1/(b.profile?.foot||.614)},seen:new Set()}
+ const state=b.windFeathers=plumeState(b)
+ tracts(b,state.frame.value)
+ state.seen=new Set()
  bind(b.fringe.material,state,true)
  bind((b.model||b.core)?.material,state)
  bind(b.steer?.material,state)
@@ -136,20 +230,5 @@ export function furrow(b){
 
 export function flutter(b,t,dt,care){
  chestPose(b,t,dt)
- const state=b.windFeathers
- const {m,r,call,love,preen,squash,air,spread,weather}=b.pose
- const twist=b.head.quaternion
- const q=state.prev??(state.prev=twist.clone())
- const shear=state.shear=damp(state.shear||0,clamp(q.angleTo(twist)/max(.001,dt)*.231,0,1),16,dt)
- q.copy(twist)
- const time=t+b.phase
- const pulse=sin(time*2.176)+.34*sin(time*4.363)
- const breeze=clamp(air*.712+spread*.295+max(r.push,r.braking)*.218,0,1.3)
- const lift=clamp(.411*weather.ruffle+.24*m.puff+.112*m.nap+.082*m.helloWing+.084*love+.073*call+.087*preen+
-  .109*shear+.08*(r.pressure||0),0,.365)
- const relax=state.loft=damp(state.loft||0,lift,lift>state.loft?18:11,dt)
- state.wind.value.set(time,relax,breeze,max(care?.wet||0,weather.wet))
- state.eddy.value.set(weather.across,weather.back,weather.rise,time*11.732)
- state.movement.value.set(b.clock,m.shiver+.52*(care?.shake||0),r.turn||0,
-   pulse*.0124+.036*min(1,abs(squash||0)))
+ plumeStep(b,t,dt,care)
 }

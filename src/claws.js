@@ -199,13 +199,16 @@ function fit(d,R,spread,splay){
  clawSpread=lateral*sqrt(max(0,last.lengthSq-h*h-4*sine*sine*p*R))
  return total+clawAngle
 }
-function solve(d,R,spread){
+function solve(d,R,spread,wrap){
  const sweep=fit(d,R,spread,0)
- if(sweep<=d.stop)return
+ if(sweep<=d.stop-wrap)return
+ // Feed the last part of the closing arc into sideways travel before
+ // the nail hits its angular stop. At rest the exact limit is restored.
+ const target=sweep<d.stop+wrap?d.stop-(d.stop+wrap-sweep)**2/(4*wrap):d.stop
  let lo=0,hi=.938
  for(let i=0;i<8;i++){
    const k=(lo+hi)*.5
-   if(fit(d,R,spread,k)>d.stop)lo=k
+   if(fit(d,R,spread,k)>target)lo=k
    else hi=k
  }
  fit(d,R,spread,(lo+hi)*.5)
@@ -280,15 +283,45 @@ function ledgeGrip(d,bones,leg,lip,spread){
  return true
 }
 
+// In flight there is no cylinder in the grip. The four rays close
+// along the shank in two staggered pairs. Their nails pass on opposite
+// sides of one another. Each bone retains its full phalanx length.
+const folded=[
+ [1.234,2.397],
+ [1.147,1.633,2.325],
+ [1.188,1.415,1.79,2.247],
+ [1.312,1.406,1.677,1.947,2.371]
+]
+function clasp(d,bones,q,amount,release){
+ const k=d.direction,w=(k>0?.073:.161)+.141*release
+ const p=bones[d.base].position
+ p.y=lerp(p.y,d.start.y,amount)
+ for(let i=0;i<d.joints.length;i++){
+   const j=d.joints[i],bone=bones[j.id]
+   const f=q[i]*(1-(.412+.833*i/(q.length-1))*release)
+   const length=sqrt(j.lengthSq),side=length*w*d.lateral
+   const span=sqrt(max(0,j.lengthSq-side*side))
+   aim.set(side,-span*sin(f),k*span*cos(f))
+   normal.set(0,cos(f),k*sin(f))
+   orient(orientation,aim,normal).multiply(j.inverse)
+   bone.quaternion.slerp(orientation,amount)
+   if(i+1<d.joints.length){
+     bones[j.id+1].position.copy(j.delta).applyQuaternion(bone.quaternion).add(bone.position)
+   }
+ }
+}
+
 export function clutch(mesh,leg,radius,unit){
  const {bones}=mesh.skeleton
  const {digits}=clawSurface()
  const carry=max(leg.tuck||0,leg.hold||0,leg.rest||0)
- const local=max(.0021,radius/max(.0001,unit))
+ const local=max(.0021,(leg.barRadius||radius)/max(.0001,unit))
  const hand=leg.loadRadius?leg.loadRadius/max(.0001,unit):.012
  const r=lerp(local,hand,clamp(carry,0,1))
  const peel=leg.peel||0
- const grip=clamp(leg.curl*(1-(leg.relax||0)),0,1)
+ const fold=leg.airClasp||0,release=leg.relax||0
+ const grip=clamp(leg.curl*(1-release),0,1)
+ const wrap=leg.barRadius?2.617*grip*(1-grip):leg.wrapping||0
  const lift=clamp(leg.lift||0,0,1)
  const extend=(leg.point||0)+.34*lift
  const spread=1+.286*extend-.18*carry-.086*grip+.137*peel
@@ -297,14 +330,22 @@ export function clutch(mesh,leg,radius,unit){
  const pitch=low?sin(leg.anklePitch||0):0
  const edge=leg.hook>.001&&leg.lip<.1*unit&&carry<.003&&grip<.09
  const gap=edge?leg.lip/unit:.36
- if(abs(mesh.lastPeel-peel)<.00068&&abs(mesh.lastGrip-grip)<.0008&&abs(mesh.lastSplay-spread)<.0008&&abs(mesh.lastRad-r)<.00012&&
+ if(abs(mesh.lastWrap-wrap)<.0017&&abs(mesh.lastFold-fold)<.00065&&abs(mesh.lastRelease-release)<.00065&&
+    abs(mesh.lastPeel-peel)<.00068&&abs(mesh.lastGrip-grip)<.0008&&abs(mesh.lastSplay-spread)<.0008&&abs(mesh.lastRad-r)<.00012&&
     abs(mesh.lastRise-rise)<.000043&&abs(mesh.lastPitch-pitch)<.00036&&
     abs(mesh.lastEdge-gap)<.000032&&(!edge||abs(mesh.lastHook-leg.hook)<.001&&
     abs(mesh.edgeX-leg.edgeX)+abs(mesh.edgeZ-leg.edgeZ)<.0007))return
+ mesh.lastWrap=wrap;mesh.lastFold=fold;mesh.lastRelease=release
  mesh.lastEdge=gap;mesh.lastHook=leg.hook;mesh.edgeX=leg.edgeX;mesh.edgeZ=leg.edgeZ
  mesh.lastRise=rise;mesh.lastPitch=pitch
  mesh.lastGrip=grip;mesh.lastSplay=spread;mesh.lastRad=r;mesh.lastPeel=peel
- for(const d of digits){
+ for(let nRay=0;nRay<digits.length;nRay++){
+  const d=digits[nRay]
+  if(fold===1){
+    bones[d.base].position.copy(d.start)
+    clasp(d,bones,folded[nRay],1,release)
+    continue
+  }
   if(edge&&ledgeGrip(d,bones,leg,gap,spread))continue
   const k=d.direction
   const curl=(grip*(1-.921*(k>0?peel:peel*peel)))**(k>0?1.18:.927)
@@ -317,7 +358,7 @@ export function clutch(mesh,leg,radius,unit){
    const room=max(.00001,rise*.976-k*reach*pitch)
    if(room<reach)R=max(R,(reach*reach+room*room)/(.998*2*room))
   }
-  solve(d,R,spread)
+  solve(d,R,spread,wrap)
   let theta=startAngle
   let p=bones[d.base].position
   p.set(d.start.x,heights[0]*cos(theta)-R,d.start.z)
@@ -338,5 +379,11 @@ export function clutch(mesh,leg,radius,unit){
   aim.set(clawSpread,R*cos(tip)-R-p.y,R*sin(tip)-p.z)
   orient(orientation,aim,normal)
   claw.quaternion.copy(orientation).multiply(last.inverse)
+  if(fold>0){
+    // The short hallux closes first. The longer outside toes fan out
+    // first on the reverse movement, without changing either endpoint.
+    const offset=.089*(3.5-d.joints.length)-.1*d.lateral
+    clasp(d,bones,folded[nRay],fold+fold*(1-fold)*offset,release)
+  }
  }
 }

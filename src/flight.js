@@ -1,5 +1,6 @@
 import {releasePhase} from './wingPulse'
 import {wakeFrom} from './current'
+import {heights,halfSpan} from './wingClearance'
 import {steadyEyes,followBird,flightLens} from './chase'
 import {readPlane} from './supportPlane'
 import {brakeForClearance,strike} from './opticalBrake'
@@ -22,7 +23,7 @@ import {V,mix} from './geo'
 import {birds,cage,clamp,home,startPositions,rings,vortex} from './shared'
 
 const damp=T.MathUtils.damp
-export const heights=[.318,.26,.204,.289,.31,.292]
+export {heights}
 export const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
 export const toward=(a,b,rate,dt)=>a+wrap(b-a)*(1-Math.exp(-rate*dt))
 const axes=['x','y','z']
@@ -248,6 +249,7 @@ export class Flight{
     // the wing to the start in the middle of a loaded stroke.
     this.stroke=phase;this.period=this.duration=clamp(2*Math.PI/a.rate,.15,.371)
     this.effort=.85;this.firstPulse=this.overrun=0
+    this.entryGlide=0;this.recoveryGlide=null
     this.pulse=null
     this.wings.port.arc=this.wings.starboard.arc=phase
    }
@@ -328,25 +330,41 @@ export class Flight{
   }
   return true
  }
- formation(dt,players,id){
+ formation(dt,players,id,serverNow){
   // A narrow wake that broadens a little behind either wing. Test alignment
   // against velocity as well as gaze so braking or flying past won't qualify.
-  let best=Infinity,leader=null
-  if(this.fly&&!this.caged&&this.speed>.47*this.cruise&&this.brake<.48&&this.tuck<.65){
+  let best=Infinity,leader=null,age=0
+  // A low ground speed in a strong headwind is still a lifting wing.
+  // Exclude vertical dives, hovering or braking over the same ground.
+  const air=this.airAge||this.airSpeed?Math.sqrt(Math.max(0,this.airSpeed**2-this.relativeY**2)):this.speed
+  if(this.fly&&!this.caged&&this.speed>.22*this.cruise&&air>.47*this.cruise&&this.brake<.48&&this.tuck<.65){
    const span=[2.71,13.48,8.61][this.zone]
    for(const mate of players.values()){
-    if(mate.id===id||!(mate.flags&1)||!mate.motion||mate.motion.cruise<.49)continue
+    const q=mate.motion
+    if(mate.id===id||!(mate.flags&1)||!q||q.cruise<=.22||q.brake>=.48)continue
+    // cruise is already normalised by this leader's local trim speed.
+    // Older senders may only report that ratio.
+    const head=q.groundSpeed>.06?(q.windHead||0)/q.groundSpeed:0
+    if(q.cruise*(1+head)<.49)continue
     const dx=mate.goal.x-this.p.x,dy=mate.goal.y-this.p.y,dz=mate.goal.z-this.p.z
     const sx=-Math.sin(mate.turn),sz=-Math.cos(mate.turn)
     const along=dx*sx+dz*sz,lateral=Math.abs(dx*sz-dz*sx)
-    if(along<span*.057||along>span||along>best||lateral>span*.14+.25*along)continue
+    // The last network sample can be less than one body length
+    // ahead even though the leader has already moved on. The plume
+    // travels in the air since emission, not since message delivery.
+    const tip=halfSpan[mate.bird]??halfSpan[0]
+    const ahead=.096*(tip+halfSpan[this.b])
+    if(along<ahead||along>span||along>best||lateral>span*.14+.25*along)continue
+    const points=mate.path?.points
+    const lag=points?.length&&Number.isFinite(serverNow)?Math.max(0,(serverNow-points[points.length-1].s)*.001):0
+    if(lag>.308)continue
     if(Math.abs(dy)>span*.127+.18*along||this.v.x*sx+this.v.z*sz<this.speed*.74)continue
     const sight=V(dx,dy,dz),d=sight.length()
     if(cast(this.boxes,this.limits,this.p,sight.normalize(),d)<d-.1)continue
-    leader=mate;best=along
+    leader=mate;best=along;age=lag
    }
   }
-  wakeFrom(this,leader,best,dt)
+  wakeFrom(this,leader,best,dt,age)
   if(leader){
    this.draft=.46;this.leader=leader.name
    this.wakeSpeed=leader.motion.cruise*birds[leader.bird].speed/birds[this.b].speed
@@ -430,7 +448,8 @@ export class Flight{
   this.land=this.fly?this.flare:0
   this.drive.reach=this.surf?1:this.fly?this.flare:Number(!!this.perched)
   this.drive.supportRadius=this.perched&&!this.perched.id?clamp((this.perched[4]-this.perched[1])*.5||.023,.008,.072):0
-  if(this.fly&&!this.dash&&!this.flaps&&!keys.up&&!this.queued&&!this.grace&&above<.014&&v.y<-.029&&!this.world.waterAt?.(p.x,p.z))land(this,this.ground)
+  this.floorMargin=this.fly&&!this.dash&&!this.flaps&&!keys.up&&!this.queued&&!this.grace ? .014 : 0
+  if(above<this.floorMargin&&this.floorMargin&&v.y<-.029&&!this.world.waterAt?.(p.x,p.z))land(this,this.ground)
   if(!this.zone&&!s.open){
     p.x=clamp(p.x,-.866,.866);p.y=clamp(p.y,.94,2.618-this.height*.857);p.z=clamp(p.z,2.435,3.866)
   }
@@ -449,7 +468,8 @@ export class Flight{
      this.drive.pressure,this.drive.incidence,this.drive.slip,this.drive.power,this.drive.load,
      this.drive.grade,this.drive.rodYaw,this.drive.groundRoll,this.drive.groundPitch,this.drive.lip,this.drive.lipYaw,
      this.drive.strokeForce,this.drive.recoil,this.drive.windHead,this.drive.windCross,this.drive.upflow,
-     this.drive.leftLoad,this.drive.rightLoad,this.drive.leftDrag,this.drive.rightDrag,this.drive.leftLag,this.drive.rightLag].map(v=>Math.round(v*1000)/1000)}
+     this.drive.leftLoad,this.drive.rightLoad,this.drive.leftDrag,this.drive.rightDrag,this.drive.leftLag,this.drive.rightLag,
+     this.drive.leftTwist,this.drive.rightTwist,this.drive.gustBend,this.drive.gustPitch].map(v=>Math.round(v*1000)/1000)}
  }
  frontCamera(cam,dt,prefs,t,bob,radius){
   // Camera only. The bird and its controls stay on their original bearing.

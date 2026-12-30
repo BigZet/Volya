@@ -94,18 +94,25 @@ function peripheral(parent,b,k,metal){
  root.userData.project=(w,view,active,tuck,rib,hand,landing,peek,pitch)=>{
    wing.visible=!!(w?.pivot.visible&&w.surface?.skeleton)
    if(!wing.visible)return
+   if(source!==w.surface)surface.needsUpdate=true
    source=w.surface
    const program=source.material.customProgramCacheKey()
    if(program!==key){key=program;surface.needsUpdate=true}
    wing.skeleton=source.skeleton
    if(metal)wing.geometry=source.geometry
    const hide=1-active
-   const pan=.151+.058*hide+.049*tuck-.009*hand+.009*rib-.114*k*peek
-   const lift=-.255-.131*hide-.02*tuck+.021*landing+.023*rib+.034*hand-.03*pitch
+   // A narrow forward camera cannot normally include a parrot's
+   // lateral field. Map the real moving forearm obliquely to that
+   // fringe. +look is a turn to port, so the LEFT wing approaches
+   // the beak. On the other side the wrist leaves the frame.
+   const glance=k*peek
+   const narrow=clamp(1.13-view,.0,.55)
+   const pan=.122+.075*hide+.059*tuck-.009*hand+.009*rib+.044*glance+.026*narrow
+   const lift=-.231-.128*hide-.034*tuck+.019*landing+.023*rib+.033*hand-.036*pitch
    wing.matrix.set(
-     view*.073,-k*view*.022,k*view*.113,k*view*pan,
-     k*.0798,.267,-.033,lift,
-     -k*.054,.026,.013,-.188,
+     view*(.119+.016*glance),-k*view*.016,k*view*.141,k*view*pan,
+     k*(.090+.019*rib),.274,-.086,lift,
+     -k*.029,.022,.021,-.192,
      0,0,0,1)
    if(metal)wing.matrix.scale(scale.set(2.13*k,2.13,2.13))
    wing.matrixWorldNeedsUpdate=true
@@ -145,12 +152,14 @@ export function eyeRig(camera,b,makeBill,metal=false){
  }
  root.traverse(equip)
  root.userData.bill=bill
- let last=0,peek=0,spread=0,foreground
+ let last=0,peek=0,spread=0,glance=0,heave=0,sweep=0,foreground
  root.userData.animate=(f,clock,elapsed,sway,actor)=>{
   const dt=clamp(clock-last,0,.064)
   last=clock
   const p=actor?.pose
-  const beat=f.drive.phase||0,phase=beat+.508
+  const motor=f.drive
+  const head=f.headMotion
+  const speed=clamp(.318/(f.period||.318),.7,1.82)
   const hit=elapsed<.35?sin(clamp(elapsed/.35,0,1)*PI)**2:0
   const call=p?.call||0,peck=max(hit,p?.peck||0)
   const weight=p?.load
@@ -158,14 +167,25 @@ export function eyeRig(camera,b,makeBill,metal=false){
   const th=Math.tan(camera.fov*PI/360)
   const view=clamp(camera.aspect,.625,3)
   const lean=sway?f.lean:0
-  const glide=f.glide||0,drive=(1-glide)*Number(f.fly)
+  const recoil=clamp(motor.recoil||0,-1,1)
+  const lunge=clamp((head?.surge||0)*13,-.45,.45)
+  const lift=clamp(.619*recoil+.348*(motor.strokeForce||0)+.218*(motor.gustBend||0),-.9,1.14)
+  heave=damp(heave,sway?lift:0,49*speed,dt)
+  sweep=damp(sweep,sway?lunge:0,32*speed,dt)
   const tilt=(p?.m?.tilt||0)+(p?.m?.shiver||0)*.036
-  const step=f.walk?sin(f.step||0):0
+  const step=f.walk?sin(motor.stride||f.step||0):0
   const posture=p?.r
   const impulse=(posture?.compression||0)+.042*(p?.m?.beatLoad||0)
-  const breath=sway?.00118*sin(clock*3.451)+.00161*sin(phase)*drive+.0018*abs(step)-.029*impulse:0
+  const breath=sway?.00118*sin(clock*3.451)+.00146*heave-.0009*sweep+.0018*abs(step)-.029*impulse:0
   const react=sway?.0032*call*cos(clock*29)+.0036*(p?.beat||0)+.022*(weight?.nod||0)-.034*(weight?.squat||0):0
-  const swivel=sway?clamp(f.drive.look||0,-1,1):0
+  const swivel=sway?clamp(motor.look||0,-1,1):0
+  // The head holds a fixation across part of a turn. Steering
+  // remains the player's own, with the shoulder reacting slightly
+  // later. No jitter is fed back to the world camera.
+  const yaw=f.yaw-f.heading+(f.orbit||0)
+  const aim=Number.isFinite(yaw)?clamp(Math.atan2(sin(yaw),cos(yaw)),-1,1):swivel
+  const turn=clamp(.68*swivel+.32*aim-.167*lean,-1,1)
+  glance=damp(glance,sway?turn:0,21.6*speed,dt)
   const landing=max(f.land||0,f.fly?(f.drive.reach||0):0)
   const roll=PI*clamp(f.drive.invert||0,0,1)
   const reach=roll?min(1.71,1/max(.001,abs(cos(roll))),view/max(.001,abs(sin(roll)))):1
@@ -190,7 +210,9 @@ export function eyeRig(camera,b,makeBill,metal=false){
    const rib=clamp(lean*k,-1,1)
    const hand=wave+.214*(display?.flick||0)
    const tuck=max(1-width,arm?min(1,.97*arm.tuck+.52*arm.fold):1-(f.drive.span??1))
-   o.userData.project(actor?.wings?.[i],view,active,tuck,rib,hand,landing,peek,f.pitch)
+   const incidence=clamp((f.pitch||0)+(f.orbitPitch||0)-.51*(motor.path||0),-1.11,1.11)
+   const brace=.284*heave-.117*sweep+.078*(arm?.hingePull||0)
+   o.userData.project(actor?.wings?.[i],view,active,tuck,rib,hand,landing,glance,incidence-brace)
   }
  }
  return root

@@ -47,11 +47,16 @@ export function thrustResponse(a,r,flight,fly,air,glide,dt){
 }
 
 const n=new Vector3(),p=new Vector3(),x=new Vector3(1,0,0)
+// Crown drop and reach, as fractions of standing height. The long
+// macaw neck straightens in the slipstream. The shorter species carry
+// a more upright forehead. Translation preserves the rigid skull.
+const reach=[.054,.034,.027,.039,.037],drop=[.058,.076,.057,.068,.092]
 // Dissociate the eyes from the pectoral impulse. Counter-flex at the
 // base of the neck around the thoracic pivot, then take up the small
 // remaining translation in the S-curve of the cervical bones.
 export function headBrace(a){
  const {r,air,tilt}=a.pose
+ a.pose.streamline=0
  if(air<.001)return
  const spec=a.profile,h=spec?.foot||.614
  const pivot=spec?-.53*h:.235
@@ -61,4 +66,18 @@ export function headBrace(a){
  head.addScaledVector(p,.723)
  n.set(0,h*r.bodyShift,-h*r.bodyLead).applyAxisAngle(x,-tilt)
  head.addScaledVector(n,-.727*air)
+ const w=a.pose.m?.wings?.[0]
+ if(!w||a.b>4||!Number.isInteger(a.b))return
+ const unloaded=1-ease(a.pose.flare||0,.042,.818)
+ const extend=ease(air,.09,.92)*unloaded*(.424+.576*ease(w.speed||0,.18,.961))
+ a.pose.streamline=extend
+ // Work against the path, independently of the upward rotation of the
+ // chest under load. A fixed local offset would dip the bill in a dive.
+ const angle=(a.pose.attitude||0)*.64-tilt
+ // On a shallow descent the shoulder rises behind the skull. The
+ // macaw opens the S-bend a little further, while a steep dive keeps
+ // the skull on the axis of the accelerating torso.
+ const brace=a.b===0?.016*ease(-tilt,.861,.948)*(1-ease(-tilt,.991,1.219)):0
+ n.set(0,brace-drop[a.b],-reach[a.b]).applyAxisAngle(x,angle)
+ head.addScaledVector(n,h*extend)
 }

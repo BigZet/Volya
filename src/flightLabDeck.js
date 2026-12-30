@@ -17,7 +17,7 @@ const keys=['W','S','D','A','Пробел','X','Z','←','→','↑','↓','Shif
 const driveKeys=[['KeyA','A','Влево'],['KeyW','W','Вперёд'],['KeyS','S','Тормоз'],['KeyD','D','Вправо'],
  ['ShiftLeft','Shift','Разгон'],['Space','Пробел','Взмах'],['KeyX','X','Пике'],
  ['ArrowLeft','←','Поворот влево'],['ArrowUp','↑','Клюв вверх'],['ArrowDown','↓','Клюв вниз'],['ArrowRight','→','Поворот вправо']]
-const weatherIcons=['cloud-sun','circle-dashed','arrow-down','arrow-up','arrow-right','arrow-left','waves-arrow-up','cloud-rain']
+const weatherIcons=['cloud-sun','circle-dashed','arrow-down','arrow-up','arrow-right','arrow-left','waves-arrow-up','cloud-rain','wind','arrow-up','bird','bird']
 const strengths=[[50,'Лёгкий'],[100,'Средний'],[150,'Сильный']]
 const panel=(i)=>'<section class="flWindow" data-lens="'+i+'"><header></header><aside></aside></section>'
 const guide=[

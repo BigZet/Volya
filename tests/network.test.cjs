@@ -49,6 +49,9 @@ test.describe('Live campaign', {concurrency:3},()=>{
   await apartment.counterweight(a,b)
   await apartment.carry(a,'daisy','date')
   b.go('date');await a.use('date')
+  // C observes over a different socket. Finishing A's input does not
+  // guarantee that C has already received the resulting state update.
+  await until(()=>c.s.pairs.length>0)
   assert.deepEqual(c.s.pairs,[2])
   await apartment.route(a,b,c)
   await apartment.wind(c,b,a)

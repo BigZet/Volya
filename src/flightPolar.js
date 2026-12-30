@@ -1,3 +1,4 @@
+import {flareSpeed,liftLimit} from './morphometry'
 import {bankWings} from './wingDynamics'
 import {clamp} from './shared'
 import {planforms,rise,relax,wrapped} from './airSense'
@@ -35,8 +36,8 @@ function turnInAir(f,dt,speed,course,desired,steer,side,k,g,stiff,area,turn,stro
 // a free glide with no energy source. The drag polar removes mechanical
 // energy; only muscular strokes, moving air, launch and skills add it.
 export function freeFlight(f,dt,g,cruise,climb,sink,stiff,turn,forward,side,down,pressing,airBrake,thrust,aim,thermal,paceBoost,nearSurface,load,hunger){
- const a=f.drive,v=f.v,wind=f.wind
- const [period,impulse,ratio,inertia,stall,minSink]=planforms[f.b]
+ const a=f.drive,v=f.v,wind=f.wind,m=f.massProperties
+ const [period,impulse,ratio,inertia,,minSink]=planforms[f.b]
  const run=f.fast,along=max(0,forward),travel=min(1,hypot(along,side))
  const steering=travel>.015,quiet=!steering&&!airBrake
  const braking=f.brake
@@ -81,7 +82,7 @@ export function freeFlight(f,dt,g,cruise,climb,sink,stiff,turn,forward,side,down
    // During a stroke the force line rotates from up through forward as
    // the wing sweeps back. Energy in a short catch is directed to lift;
    // an extended, fast flight stroke does most of its work along-track.
-   const effort=f.effort*f.wings.efficiency*(1-.239*hunger)*(.565+.435*load)*impulse*(.528+.472*area)
+   const effort=f.effort*f.wings.efficiency*(1-.239*hunger)*m.fraction**.535/sqrt(m.drag)*impulse*(.528+.472*area)
    const level=rise(speed,.214,.828)
    const liftScale=1+.184*stick-.42*noseDive-.089*turnLoss
    const goal=climb*liftScale*(f.assisted?max(.011,.565*pullUp):.838+.164*(1-travel))
@@ -107,7 +108,7 @@ export function freeFlight(f,dt,g,cruise,climb,sink,stiff,turn,forward,side,down
     // forward leaves less for climb. Saturate the combined vector
     // smoothly, including the first catch and any stored leg impulse.
     // The short-winged species can cycle and reload more quickly.
-    const capacity=g*dt*4.12*(1+.55*(.319/period-1))*max(.44,1+.872*(effort-1))
+    const capacity=g*dt*4.12*(1+.49*(.319/period-1))*max(.44,1+.872*(effort-1))
     const demand=hypot(f.flapRise,f.flapRun)/capacity
     const response=1/sqrt(1+demand*demand)
     f.flapRise*=response;f.flapRun*=response
@@ -119,11 +120,10 @@ export function freeFlight(f,dt,g,cruise,climb,sink,stiff,turn,forward,side,down
  const half=g*dt*.5
  vertical-=half
  const velocity=hypot(horizontal,vertical)
- const relative=velocity/cruise
  let gamma=atan2(vertical,horizontal)
  const airWeight=rise(horizontal/cruise,.086,.519)
  const trim=(minSink+(along>.115?.116:.012)+(run?.19:0))*cruise
- const areaLoad=1+.33*(1-load)+.45*(1-area)
+ const areaLoad=(1+.45*(1-area))/(m.fraction*load**1.71)
  const targetSpeed=trim*sqrt(areaLoad)
  const settle=clamp((velocity-targetSpeed)/cruise,-.57,.348)
  const glider=(steering||speed>.095||f.inherit>0)&&!f.surf
@@ -132,15 +132,16 @@ export function freeFlight(f,dt,g,cruise,climb,sink,stiff,turn,forward,side,down
  const attack=rise(stick,.17,.935)
  // Low airspeed with a raised nose separates flow from the upper wing.
  // It comes back smoothly after lowering the nose or adding a stroke.
- const stallSpeed=(.396+.123*attack+.147*turnLoss)*stall*sqrt(areaLoad)
- const detached=rise(stallSpeed-speed,-.024,.177)*attack*(1-.81*hook)
+ const coasting=horizontal*m.scale/m.supportSpeed
+ const stallSpeed=(.396+.123*attack+.147*turnLoss)*1.06*sqrt(1+.45*(1-area))
+ const detached=rise(stallSpeed-coasting,-.024,.177)*attack*(1-.81*hook)
  f.separation=relax(f.separation,detached,detached>f.separation?6.25:4.81,dt)
  f.stall=f.separation
- const tailwind=paceBoost>0?min(1,f.slipstream+.06)*(.51+.49*f.wake.through):0
+ const tailwind=paceBoost>0?min(1,f.slipstream+.06)*(.073*f.wake.strength+.819*f.wake.through):0
  const skirt=f.skim
  const divePitch=tuck*(.576+.216*(1-rise(speed,.71,1.396)))+.127*noseDive
  const exit=rise(f.pullout,.009,.314)*rise(1-f.tuck,.06,.79)
- const zoom=rise(speed,.269,.955)*(.603+.31*exit)
+ const zoom=rise(coasting,.269,.955)*(.603+.31*exit)
  const glideSlope=(1-.687*skirt)*(1-.49*tailwind)/ratio
  let angle=-glideSlope+clamp((settle>0?.638:.092)*settle,-.308,.155)
  angle+=max(0,stick)*zoom*(1-f.stall)
@@ -148,7 +149,7 @@ export function freeFlight(f,dt,g,cruise,climb,sink,stiff,turn,forward,side,down
  angle-=.428*f.separation+.139*turnLoss
  // A gust of headwind loads the wings, followed by a climb while the
  // bird trades the added dynamic pressure for height. A lull unloads it.
- angle+=f.shear*(.092+.048*f.glide)*area*(1-tuck)
+ angle+=(f.shear*(.092+.048*f.glide)-.079*a.gustPitch)*area*(1-tuck)
  angle+=(.053*flare+.046*skirt)*(1-.97*tuck)*(1-noseDive)
  // Avoid cancelling the muscle impulse with a pitch servo. Let powered
  // climb decay into a glide once the wings enter their recovery arc.
@@ -156,12 +157,13 @@ export function freeFlight(f,dt,g,cruise,climb,sink,stiff,turn,forward,side,down
  if(lifting)angle=max(angle,gamma*.804)
  if(f.rise||thermal)angle=max(angle,.066)
  const freedom=!(down&&along<.063||airBrake)
+ const capability=liftLimit(f,velocity,area,verticalSlip)
  let lift=0
  if(glider&&velocity>.012&&freedom){
    const required=g*cos(gamma)*(lifting&&!f.zone?.45+.55*rise(speed,.61,.96):1)+(angle-gamma)*velocity*(3.74+1.17*exit)
-   const maxLift=g*min(3.83,relative*relative*(5.68+1.3*verticalSlip))*(.615+.385*area)*(.87+.13*stiff)
+   const maxLift=g*min(3.83,capability)*(.87+.13*stiff)
    const force=max(.27,1-.183*turnLoss-.403*f.separation)*f.wings.efficiency
-   const positive=maxLift*force*(1-.61*tuck)*(1-.21*noseDive)
+   const positive=maxLift*force*(1-.61*tuck)*(1-.21*noseDive)*(1-.23*max(0,a.gustPitch))
    // The pitch controller may unload the wings but cannot apply a
    // negative normal while banking on an open wing. Let momentum carry
    // the breast through the recovery instead of forcing the nose down.
@@ -190,7 +192,7 @@ export function freeFlight(f,dt,g,cruise,climb,sink,stiff,turn,forward,side,down
  // parasite part to airspeed squared. Ground effect reduces the former.
  const liftLoad=hypot(max(.12,f.liftAim),f.bend)
  const q=max(.21,(velocity/targetSpeed)**2)
- const dragPressure=.516*q*(1-.593*tuck)+.484*min(3.47,liftLoad*liftLoad/q)*(1-.81*skirt)
+ const dragPressure=.516*q*m.drag*(1-.593*tuck)+.484*min(3.47,liftLoad*liftLoad/q)*(1-.81*skirt)
  const resistance=g*dragPressure/ratio*(1-.416*tailwind)
  const extra=velocity*(.122*turnLoss+.157*f.separation+.184*(1-room)+.073*pullUp*max(0,1-airWeight))
  const drop=max(0,velocity-(resistance+extra)*dt)
@@ -202,8 +204,7 @@ export function freeFlight(f,dt,g,cruise,climb,sink,stiff,turn,forward,side,down
    vertical=relax(vertical,0,hovering?.62:1.23,dt)
  }
  if(braking>.006&&!down){
-   const stop=(4.6+.81*rise(speed,.093,.611))*braking
-   horizontal*=exp(-stop*dt)
+   horizontal=flareSpeed(f,horizontal,dt,braking)
    const spread=rise(speed,.013,.441)
    const settleSpeed=-sink*(.866+1.24*(1-spread))
    if(vertical<settleSpeed)vertical=relax(vertical,settleSpeed,braking*4.74,dt)

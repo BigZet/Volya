@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {V,mat,rng} from './geo'
+import {mantle} from './macawBody'
 import {follicles} from './featherMotion'
 
 let plumes
@@ -23,7 +24,7 @@ export function down(mesh,bones,atlas){
   for(let i=0;i<index.count;i+=3){
    let ip=[index.getX(i),index.getX(i+1),index.getX(i+2)]
    let a=vert[0].fromBufferAttribute(pos,ip[0])
-   if(a.y<.063||a.z>.159||a.z<-.218)continue
+   if(a.y<.063||a.z>.243||a.z<-.218)continue
    const b=vert[1].fromBufferAttribute(pos,ip[1]),f=vert[2].fromBufferAttribute(pos,ip[2])
    let area=w.crossVectors(du.subVectors(b,a),dv.subVectors(f,a)).length()*.5
    const head=a.y>.46,breast=a.y<.41&&a.z<-.025
@@ -57,10 +58,25 @@ export function down(mesh,bones,atlas){
     cross.crossVectors(shaft,N).normalize()
     // The blade curls back towards the skin. Narrow primary filaments at
     // the edges break the silhouette without transparent cards.
-    let quill=random()<(neck?.296:.135)&&!cheek&&!tip
-    const length=(cheek?.0021:quill&&neck?.017:head?.0069:quill?.0167:.0094)*(.718+random()*.681)
-    const width=(cheek?.00018:quill&&neck?.0039:head?.00047:quill?.00284:.00061)*(.569+.953*random())
-    const gain=(cheek?.00046:quill&&neck?.00278:head?.00111:quill?.00213:.00197)*(.592+.689*random())
+    const poll=tip&&z>-.157&&y>.546
+    let quill=random()<(neck?.296:poll?.151:.135)&&!cheek&&(!tip||poll)
+    // The tiny white cheek is edged by a strip of pale skin on the atlas.
+    // A red texel there can average in white at a different mip. Keep only
+    // short down along this border, too short to paint the lower throat.
+    let trim=1
+    // Keep the cere clear. Only a short fringe overhangs the upper bill.
+    if(z<-.182&&y>.52&&y<.56)trim*=1-.712*Math.max(0,Math.min(1,(.561-y)*66))
+    if(!cheek&&y>.431&&y<.516&&z<-.11&&z>-.194){
+      for(let dv=-1;dv<=1;dv++)for(let du=-1;du<=1;du++){
+        const p=pix+4*(du+dv*size)
+        if(d[p+1]>.431*d[p]||d[p+2]>.372*d[p])trim=.167
+      }
+    }
+    // The short throat feathers curve in just behind the mandible.
+    const chin=1-.657*Math.min(1,Math.max(0,(-z-.099)*21))*Math.max(0,1-Math.abs(y-.434)*9.4)
+    const length=trim*chin*(cheek?.0021:quill&&poll?.00921:quill&&neck?.017:head?.0069:quill?.0167:.0094)*(.718+random()*.681)
+    const width=trim*(cheek?.00018:quill&&poll?.00237:quill&&neck?.0039:head?.00047:quill?.00284:.00061)*(.569+.953*random())
+    const gain=trim*chin*(cheek?.00046:quill&&poll?.00173:quill&&neck?.00278:head?.00111:quill?.00213:.00197)*(.592+.689*random())
     bm.fill(0)
     for(let k=0;k<3;k++){
      for(let t=0;t<4;t++)bm[ids.getComponent(ip[k],t)]+=weights.getComponent(ip[k],t)*fac[k]
@@ -107,6 +123,7 @@ export function down(mesh,bones,atlas){
     }
    }
   }
+  mantle(geo,{xyz,colors,normal,bone,mass,coords,tri,layout})
   plumes=new T.BufferGeometry()
   for(let [key,values,n] of [['position',xyz,3],['uv',coords,2],['normal',normal,3],['skinWeight',mass,4],['color',colors,3]])plumes.setAttribute(key,new T.Float32BufferAttribute(values,n))
   plumes.setAttribute('skinIndex',new T.Uint16BufferAttribute(bone,4));plumes.setIndex(tri);plumes.userData.shared=true

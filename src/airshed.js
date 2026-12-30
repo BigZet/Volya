@@ -49,9 +49,16 @@ export function gustAt(zone,pos,serverTimeMs,s,out={}){
      south+=(cos(angle)-south)*blend
    }
  }
+ // Two smaller convecting eddies. Each velocity mode is perpendicular
+ // to its wave vector. The short scales vary across a single hand, so
+ // the neighbours and a flock follow the same patch through the air.
+ const shear=.046*sin(1.678*x-.629*y+.915*z-(city?4.06:-2.51)*t)
+ const curl=.031*cos(-2.212*x+.837*y+1.664*z+(city?2.611:-1.84)*t)
+ east+=.294*shear+.219*curl
+ south+=.148*shear-.212*curl
  // Coherent updrafts and descending patches. The same wave passes a
  // flock in world space rather than shaking each viewer independently.
- const vertical=.135*chop+.18*sin(t*.937+.147*y-.151*z)+.187*band
+ const vertical=.135*chop+.18*sin(t*.937+.147*y-.151*z)+.187*band+shear+curl
  const strength=magnitude/max(1,hypot(east,south,vertical))
  out.x=east*strength
  out.y=vertical*strength

@@ -2,6 +2,8 @@
 // energy and drift are still evaluated twice per frame by Flight.
 import {Vector3} from 'three'
 import {gustAt as natural} from './airshed'
+import {shed,induced} from './formationAir'
+import {airframes} from './morphometry'
 const {cos,sin,exp,max,min,tanh,hypot}=Math
 const vert=new Vector3(0,1,0)
 const clock=504000
@@ -13,8 +15,35 @@ export const labWeather=[
  ['Слева','3 м/с с запада. На старте сносит вправо'],
  ['Справа','3 м/с с востока. На старте сносит влево'],
  ['Подъём','Столб тёплого воздуха с плавным входом и выходом'],
- ['Шквалы','Чередование порывов, затишья и бокового сноса']
+ ['Шквалы','Чередование порывов, затишья и бокового сноса'],
+ ['Струя под крылом','Узкая струя проходит слева направо по центру зала. Сравните изгибы крайних перьев.'],
+ ['Порыв снизу','Короткий толчок вверх каждые две секунды. На замедлении видно, как поднимаются и разворачиваются крылья.'],
+ ['След ары','По оси зала воздух опускается. Сместитесь на метр влево или вправо, чтобы поймать восходящую струю.'],
+ ['След неразлучника','Узкая пара вихрей. Выберите неразлучника и попробуйте держаться на 40 см сбоку от оси.']
 ]
+// A cut through the wake 0.2 s behind the leading bird. Freeze the
+// trajectory in the room so moving out of the trail really clears it.
+// The train of pulses is laid out in space along the glide slope.
+function train(f,b,amount){
+ const top=f.p.y+f.height*.605,x=f.world.labLift?.x??f.p.x,z=f.p.z
+ const speed=f.zone?12.15:2.78,scale=12.15/speed
+ const clock=2*Math.PI/(speed*airframes[b].period)
+ const pair={},pose={groundSpeed:speed,gliding:.427,rate:24},u={}
+ const surface=(p,time,s,w)=>{
+   const along=z-p.z
+   const phase=clock*along
+   pose.phase=phase
+   pose.strokeForce=max(0,cos(phase-2.67))**2*1.1
+   shed(pair,b,pose,.2,scale)
+   const air=induced(pair,p.x-x,p.y-top+.079*along,u)
+   w.y=air.rise*amount*.01
+   w.x=air.across*amount*.01
+   w.z=0
+   return w
+ }
+ surface.wake={top,x,z,b}
+ return surface
+}
 function field(index,amount,lift){
  const k=amount/100
  const x=lift?.x??-5,z=lift?.z??-33,r=lift?.r??24
@@ -38,6 +67,18 @@ function field(index,amount,lift){
     w.x=.21*sin(.58*t);w.y=3.843*v*v*(3-2*v)
     break
    }
+   case 8:{
+    // A cross-traversing nozzle in world space. A player can actually
+    // miss the jet or hold station to one side of it.
+    const delta=p.x-(lift?.x??0)-1.12*sin(2.07*(t-.873))
+    w.y=3.46*exp(-.5*(delta/.093)**2)
+    break
+   }
+   case 9:{
+    const local=((t+.225)%2+2)%2-1
+    w.y=1.94*(tanh(42*(local+.079))-tanh(33*(local-.079)))
+    break
+   }
    case 7:{
     const time=t-p.z*.013+p.x*.027
     const front=.5+.5*tanh(2.36*sin(1.924*time-.814))
@@ -53,7 +94,8 @@ function field(index,amount,lift){
 }
 export function setWeather(f,s,index=0,amount=100){
  if(f.airTime==null){s.start=clock;f.airTime=s.start+10000}
- f.world.airAt=field(index,amount,f.world.labLift)
+ f.world.airAt=index===10||index===11?train(f,index===10?0:2,amount):field(index,amount,f.world.labLift)
+ if(index===8)f.world.airAt.jet={x:f.world.labLift?.x??0,start:s.start}
 }
 // Rigid camera with a critically damped velocity follower. A constant
 // translation drifts by zero, but wing acceleration moves the subject

@@ -1,3 +1,4 @@
+import {sampleStroke} from './remoteStroke.js'
 // Server physics packets do not coincide with browser display frames.
 // Estimate a local display time for each distinct sample. Repeated packets
 // must not look like a bird stopping and accelerating again every 50 ms.
@@ -83,7 +84,7 @@ export function samplePath(out,p,local){
 // Draw pose, support contact and position at the same instant. Interpolating
 // the body while applying a newer wing phase would land wings ahead of feet.
 const TAU=Math.PI*2
-const linear=['tilt','rate','path','look','brake','impact','cruise','span','bank','landing','gliding','across','along','strideSpeed','reach','supportRadius','groundSpeed','verticalSpeed','clearance','launch','push','yawSpeed','landingTime','climb','grabX','grabY','gripDistance','candle','leftRoom','rightRoom','invert','pressure','incidence','slip','power','load','groundRoll','groundPitch','lip','strokeForce','recoil','windHead','windCross','upflow','leftLoad','rightLoad','leftDrag','rightDrag','leftLag','rightLag']
+const linear=['tilt','rate','path','look','brake','impact','cruise','span','bank','landing','gliding','across','along','strideSpeed','reach','supportRadius','groundSpeed','verticalSpeed','clearance','launch','push','yawSpeed','landingTime','climb','grabX','grabY','gripDistance','candle','leftRoom','rightRoom','invert','pressure','incidence','slip','power','load','groundRoll','groundPitch','lip','strokeForce','recoil','windHead','windCross','upflow','leftLoad','rightLoad','leftDrag','rightDrag','leftLag','rightLag','leftTwist','rightTwist','gustBend','gustPitch']
 const arc=(x,y)=>Math.atan2(Math.sin(y-x),Math.cos(y-x))
 function angle(x,y,u,desired){
  let delta=arc(x,y)
@@ -91,6 +92,14 @@ function angle(x,y,u,desired){
  // inference to forward progress and fall back to the short arc at rest.
  if(desired>1.174)delta+=TAU*max(0,round((desired-delta)/TAU))
  return (x+u*delta+TAU)%TAU
+}
+// The wake and the rendered wing must agree about the time of a
+// power stroke, including one that peaks between two 20 Hz packets.
+export function replayStroke(q,a,d,u,elapsed,lead=0){
+ const cadence=a.rate>0&&d.rate>0?.5*(a.rate+d.rate):.575*max(a.rate||0,d.rate||0)
+ const stroke=angle(a.phase,d.phase,u,elapsed*cadence)
+ q.phase=(stroke+lead*(q.rate||0))%TAU
+ if(!lead)sampleStroke(q,a,d,u,elapsed)
 }
 function showPose(p,b,c,u,lead=0){
  const a=b.pose,d=c.pose
@@ -120,9 +129,7 @@ function showPose(p,b,c,u,lead=0){
   const s=max(0,min(1.847,a.yawSpeed*elapsed/turn)),e=max(0,min(1.847,d.yawSpeed*elapsed/turn))
   q.turn=a.turn+turn*u*(s+u*(3-2*s-e+u*(s+e-2)))
  }else q.turn=a.turn+turn*u
- const cadence=a.rate>0&&d.rate>0?.5*(a.rate+d.rate):.575*max(a.rate||0,d.rate||0)
- const stroke=angle(a.phase,d.phase,u,elapsed*cadence)
- q.phase=(stroke+lead*(q.rate||0))%TAU
+ replayStroke(q,a,d,u,elapsed,lead)
  if(Number.isFinite(a.stride)&&Number.isFinite(d.stride)){
   const rate=(near.flags&2)?q.strideSpeed||0:0
   q.stride=(angle(a.stride,d.stride,u,elapsed*rate)+lead*rate)%TAU

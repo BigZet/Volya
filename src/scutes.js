@@ -82,10 +82,14 @@ export function tarsometatarsus(parent,skin,thickness,length){
  let geo=stalks.get(key)
  if(!geo){
    geo=grid(26,25,(u,v)=>{
-    const a=PI*(2*u-1),t=1.322*v-.159
+    // The tarsus is visible almost end-on under a tail in flight.
+    // Close the two joint caps within the pad and the thigh feathering.
+    const tip=max(0,(abs(2*v-1)-.68)/.32),cap=.5*PI*tip
+    const a=PI*(2*u-1),q=v+(v>.5?.16:-.16)*(sin(cap)-tip)
+    const t=1.322*q-.159
     const front=.5+.5*cos(a)
     const plate=.061*sin(11*PI*2*v-1.14*cos(3*a)+.618*sin(4*PI*v+a))*(.4+.6*front)
-    const r=thickness*(.877+.307*abs(2*v-1)**1.883+plate)
+    const r=thickness*(.877+.307*abs(2*v-1)**1.883+plate)*cos(cap)
     const y=length*t,z=length*.042*sin(PI*t)
     const tone=.729+.287*sin(PI*v)+.079*front
     return {p:[sin(a)*r,y,z-cos(a)*r*1.124],uv:[u,.056+v*.872],c:C(0xffffff).multiplyScalar(tone)}

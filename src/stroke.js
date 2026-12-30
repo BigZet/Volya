@@ -1,3 +1,4 @@
+import {wingArc,slopes,read} from './wingArc'
 import {MathUtils} from 'three'
 import {clamp} from './shared'
 import {featherLoad} from './upstroke'
@@ -6,24 +7,6 @@ const {abs,PI,max,min,sin,cos}=Math
 const {lerp:mix,smoothstep:ease}=MathUtils
 const circle=2*PI
 
-// One periodic wingbeat. Each row gives phase, upper arm, forearm and
-// hand elevation, elbow retraction, pronation and distal bend in radians.
-// The carpus gets above the back while the primary tips are still below
-// it during recovery. The loaded downstroke coincides with air.integrate.
-const beat=[
- [0,    1.019, 1.186, .049,.721, .424,-.326],
- [.101, 1.195, 1.263, .686,.347, .206,-.224],
- [.183, 1.129, 1.242,1.097,.089, .023,-.038],
- [.271,  .784,  .934,1.034,.009,-.092, .112],
- [.394,  .063,  .129, .343,.000,-.029, .247],
- [.529, -.516, -.571,-.277,.000, .085, .212],
- [.631, -.722, -.883,-.852,.026, .199, .107],
- [.692, -.645, -.772,-1.099,.203,.391, .001],
- [.763, -.177, -.143,-1.051,.649,.617,-.162],
- [.862,  .452,  .756, -.737,.997,.771,-.347],
- [.942,  .816, 1.047, -.340,.908,.622,-.371],
- [1,    1.019, 1.186, .049,.721, .424,-.326]
-]
 const touchdown=[
  // Before contact the toes lead; the balancing stroke passes the
  // shoulders and lingers behind the bird as its weight comes forward.
@@ -39,29 +22,12 @@ const touchdown=[
  [.233, .15, .113,-.026,.38,.16,-.147],
  [.347, .08, .027,-.085,.17,.19,-.072]
 ]
-// Monotone cubic interpolation through the measured poses. Opposing
-// slopes imply a reversal; zero the tangent there to avoid overshoot.
-function slopes(table,periodic){
- const n=table.length-1
- return table.map((v,i)=>{
-   const p=i>0?table[i-1]:periodic?table[n-1]:table[0]
-   const q=i<n?table[i+1]:periodic?table[1]:table[n]
-   const a=v[0]-p[0]+(i===0?1:0),b=q[0]-v[0]+(i===n?1:0)
-   return v.map((x,j)=>{
-    const l=(x-p[j])/a,r=(q[j]-x)/b
-    return l*r>0?2*l*r/(l+r):0
-   })
- })
-}
-const velocity=slopes(beat,true),brakeSpeed=slopes(touchdown,false)
-function read(out,t,table,slope){
- let i=0
- while(i<table.length-2&&t>table[i+1][0])i++
- const a=table[i],b=table[i+1],h=b[0]-a[0]
- const u=clamp((t-a[0])/h,0,1),v=1-u,w=u*u*(3-2*u)
- for(let j=1;j<=6;j++)out[j]=mix(a[j],b[j],w)+h*v*u*(v*slope[i][j]-u*slope[i+1][j])
-}
+const brakeSpeed=slopes(touchdown,false)
 const raw=[],finish=[]
+// Neutral dihedral at the shoulder before the pressure terms. The
+// loaded arm lies in the profile of the nape, the much lighter hand
+// keeps its own small washout. These are geometric trims for the rigs.
+const dihedral=[.054,.067,.092,.032,.031,.179]
 
 // Shared output for the living wings, the spanner linkage and the
 // peripheral view. No clock is advanced here: every joint and every
@@ -87,7 +53,7 @@ export function stroke(out,phase,open,air,glide,flare,bank,k,w={}){
  const load=(w.weight||0)*air*(1-balance)*(1-glide)
  const strength=1-.108*pull+.026*vy-.182*inside+.082*load+.126*(force-1)*air
  const wave=cycle
- read(raw,wave,beat,velocity)
+ wingArc(raw,wave)
  read(finish,sweep,touchdown,brakeSpeed)
  const reach=sweep<0?mix(1,w.brakeArc??1,ease(-sweep,.0,.061)):1-ease(sweep,.023,.12)*(.411-.363*(w.shock??1))
  for(let j=1;j<=3;j++)finish[j]*=reach
@@ -110,9 +76,11 @@ export function stroke(out,phase,open,air,glide,flare,bank,k,w={}){
  // A loaded outer fan still bends past its wrist on a steep, low
  // turn. Give that side a few degrees of margin before the toes touch.
  const floorRoll=low*guard*(1+.147*brace*ease(low,.198,.473))
- let upper=mix(mix(.179,raw[1]*strength,power),finish[1],brakePose)+height
- let ulna=mix(mix(.004,raw[2]*strength,power),finish[2],brakePose)+height
- let hand=mix(mix(-.144,raw[3]*strength,power),finish[3],brakePose)+height
+ const level=ease(air,.081,.922)*(1-brakePose)
+ const joint=mix(.179,dihedral[w.species]??dihedral[0],level)
+ let upper=mix(mix(joint,raw[1]*strength,power),finish[1],brakePose)+height
+ let ulna=mix(mix(.004+.024*level,raw[2]*strength,power),finish[2],brakePose)+height
+ let hand=mix(mix(-.144+.083*level,raw[3]*strength,power),finish[3],brakePose)+height
  // Keep wing tips off the launch platform, the water and the ground.
  if(avoid>.001){
    upper+=avoid*max(0,.15+.097*brace+.941*floorRoll-upper)*(.84+.114*guard)
@@ -170,7 +138,13 @@ export function stroke(out,phase,open,air,glide,flare,bank,k,w={}){
  upperYaw+=tuck*.574
  ulnaYaw-=tuck*.329
  handYaw+=tuck*.798
- const folded=clamp(1-ease(open,.039,.726)+.412*insideRoll-.343*outsideRoll,0,.998)
+ // The transfer envelope already has softened endpoints. Running
+ // consecutive smoothsteps on that signal used to leave most of the
+ // span fully extended, then bunch the entire gather into six frames.
+ const t=clamp(open,0,1),lip=.086
+ const extension=t<lip?t*t*(2-t/lip)/lip:t>1-lip?1-(1-t)**2*(2-(1-t)/lip)/lip:t
+ const metal=w.species===5
+ const folded=clamp(1-(metal?ease(open,.039,.726):extension)+.412*insideRoll-.343*outsideRoll,0,1)
  const deployment=max(up,outward,.158*wind,bound*.61)
  // A narrow passage still has priority over the takeoff lift, a
  // greeting or a roll. The nearer wrist comes back under the coverts.
@@ -179,8 +153,13 @@ export function stroke(out,phase,open,air,glide,flare,bank,k,w={}){
  out.upper=mix(clamp(upper,-1.113,1.376),-.449,fold)
  out.ulna=mix(clamp(ulna,-1.296,1.407),.417,fold)
  out.hand=mix(clamp(hand,-1.337,1.459),-.511,fold)
- out.armYaw=mix(upperYaw,1.469,fold)
- out.foreYaw=mix(ulnaYaw,-1.478,fold)
+ // The humerus runs aft as the ulna comes forward. Bring the
+ // carpus close to the ribs first. Only the hand continues to swing
+ // during the last part of the fold. The elbow keeps its width.
+ const guide=metal?fold:fold+.856*fold*(1-fold)
+ const carpus=metal?fold:fold+.667*fold*(1-fold)
+ out.armYaw=mix(upperYaw,metal?1.469:1.101,guide)
+ out.foreYaw=mix(ulnaYaw,metal?-1.478:-1.492,carpus)
  out.handYaw=mix(handYaw,1.456,fold)
  out.pitch=twistLift+twist+.042*load+.066*updraft+.037*cross
  out.trim=trim

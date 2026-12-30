@@ -171,7 +171,6 @@ function tint(actor){
   actor.body.traverse(o=>{if(o.material?.map&&o.material?.bumpMap&&!o.material.transparent)bind(o,'pipe')})
  }else{
   actor.g.children.forEach(q=>{if(q.isSkinnedMesh)bind(q,'plumes')})
-  actor.folded.forEach(q=>all(q,'wing'))
   all(actor.tail,'tail')
   actor.legs.forEach(leg=>all(leg.userData.thigh,'body'))
   all(actor.crest,'head')

@@ -43,6 +43,77 @@ function solve(knee,pad,back,thigh,ankle,heel){
  heel.copy(pad).addScaledVector(chord,along).addScaledVector(tangent,offset)
 }
 
+// In level flight the exposed tarsus lies along the underside of the
+// tail. These are hock coordinates in a level body frame, in units of
+// crown height. The actual chest angle can change throughout a stroke.
+const heelX=[.072,.061,.063,.059,.056]
+const heelY=[.032,-.231,-.249,-.245,-.245]
+const heelZ=[.18,.157,.133,.138,.133]
+const trail=[.108,.022,.037,.028,.011]
+const trim=[-.868,-1.069,-1.096,-1.054,-1.086]
+const sole=v(),goal=v(),soleAngle=new Quaternion(),positiveX=v().set(1,0,0)
+export function sweepAnkle(a,leg,k,l){
+ const amount=l.flightTuck
+ if(!amount)return
+ const b=a.b,h=b?a.profile.foot:.614
+ const exposure=clamp(l.airReach,-.221,1.172)
+ const extension=exposure*(.17+.59*smoothstep(exposure,.306,.974))
+ const fold=l.poseTuck||0
+ const d=b?leg.userData.shank*.961*(1-.07*fold):.0528*(1-.214*fold)
+ const axis=trim[b],ca=cos(axis),sa=sin(axis)
+ const y=heelY[b]-.029*extension
+ const z=heelZ[b]-.019*extension
+ const x=k*heelX[b]+.02*l.crosswind
+ const angle=axis+trail[b]-.808*extension-.196*l.airPitch
+ // Interpolate at the plantar pad. Blending the mesh origins instead
+ // would swing the digits through the belly as the ankle rotated.
+ const shift=b?leg.userData.origin.y:-.125*leg.scale.y
+ sole.set(0,shift,0).applyQuaternion(leg.quaternion).add(leg.position)
+ goal.set(x*h,h*(ca*y+sa*z)+d*sin(angle),h*(ca*z-sa*y)+d*cos(angle))
+ soleAngle.setFromAxisAngle(positiveX,-Math.PI/2-angle)
+ if(b){
+   goal.applyQuaternion(a.body.quaternion).add(a.body.position)
+   soleAngle.premultiply(a.body.quaternion)
+ }else goal.y+=.235
+ leg.quaternion.slerp(soleAngle,amount)
+ leg.position.copy(sole.lerp(goal,amount)).sub(tangent.set(0,shift,0).applyQuaternion(leg.quaternion))
+}
+const direction=new Quaternion(),arc=new Quaternion()
+function sweepHock(pose,length,axis){
+ const amount=pose.trailHock
+ const grip=pose.wall||pose.ceiling
+ if(!grip)pose.swingAxis=null
+ if(!amount&&!grip)return
+ end.subVectors(heel,pad).normalize()
+ if(amount)end.lerp(axis,amount).normalize()
+ // When the bill takes over on a wall, a planted toe can be directly
+ // above the hip. The ankle orbits the foot through that singularity.
+ if(grip){
+   const prior=pose.swingAxis??(pose.swingAxis=v())
+   const span=min(Math.PI,19.73*(pose.hockDt??.165))
+   if(prior.lengthSq()>.9&&prior.dot(end)<cos(span)){
+     direction.setFromUnitVectors(prior,end)
+     arc.identity().rotateTowards(direction,span)
+     end.copy(prior).applyQuaternion(arc)
+   }
+   prior.copy(end)
+ }
+ heel.copy(pad).addScaledVector(end,length)
+}
+
+// During a loaded sprint the hidden knee can pass under the centre of
+// the palm. The two analytic bends meet there. Keep the hock on its
+// rearward arc instead of crossing atan2's ±π seam for a single frame.
+function bend(pose,back,rise,low,high){
+ const length=sqrt(back*back+rise*rise)
+ const aim=clamp(atan2(back,rise),low,high)
+ const upright=smoothstep(rise/max(length,.000001),.019,.496)
+ const angle=.685+upright*(aim-.685)
+ const limit=17.24*(pose.hockDt??.1)
+ const prior=Number.isFinite(pose.hockAngle)?pose.hockAngle:angle
+ return pose.hockAngle=clamp(angle,prior-limit,prior+limit)
+}
+
 // The lower contour in the scan includes the entire leg and foot in a
 // single skin. Keep the toes rigid and give the hock its own two frames.
 // The existing neck frames occupy indices 8..12 in the shared skeleton.
@@ -80,15 +151,16 @@ export function scanHock(leg,calf,shin,k,pose,inverse,shaft,cuff){
  up.set(0,1,0).applyQuaternion(inverse)
  back.set(0,0,1).applyQuaternion(inverse)
  end.subVectors(heel,pad)
- const angle=clamp(atan2(end.dot(back),end.dot(up)),-.558,.771+.251*pose.setDown+.389*wall)
- const d=.0528*length
+ const angle=bend(pose,end.dot(back),end.dot(up),-.558,.771+.251*pose.setDown+.389*wall)
+ const d=.0528*(1-.214*(pose.poseTuck??tuck)-.036*fold)
  end.copy(pad).addScaledVector(up,d*cos(angle)).addScaledVector(back,d*sin(angle))
  heel.lerp(end,(1-tuck)*(1-hold)*(1-.58*wall))
+ sweepHock(pose,d,up.set(0,1,0).applyQuaternion(leg.quaternion))
  calf.position.copy(heel);shin.position.copy(heel)
  calf.quaternion.setFromUnitVectors(restCalf,end.subVectors(knee,heel).normalize())
  shin.quaternion.setFromUnitVectors(restAnkle,end.subVectors(pad,heel).normalize())
  calf.scale.set(1.082-.129*tuck,length,1.139-.206*tuck)
- shin.scale.setScalar(length)
+ shin.scale.setScalar(d/.0528)
  if(!shaft)return
  shaft.position.copy(heel);shaft.quaternion.copy(shin.quaternion);shaft.scale.copy(shin.scale)
  const carry=smoothstep(max(hold,pose.ceiling||0,wall),.022,.48)
@@ -120,13 +192,14 @@ export function splitHock(a,leg,k,pose,peck,squash){
  knee.y+=f*(.051*lift+.031*fold)
  back.set(0,0,1)
  const length=1-.29*tuck-.204*fold-.089*squash-.166*hold-.041*lift-.11*peck
- const aLength=shank*.961*(1-.07*tuck)
+ const aLength=shank*.961*(1-.07*(pose.poseTuck??tuck))
  const bLength=restRise*1.131*length
  solve(knee,pad,back,bLength,aLength,heel)
  end.subVectors(heel,pad)
- const angle=clamp(atan2(end.z,end.y),-.598,.841+.211*pose.setDown)
+ const angle=bend(pose,end.z,end.y,-.598,.841+.211*pose.setDown)
  local.copy(pad).addScaledVector(up.set(0,cos(angle),sin(angle)),aLength)
  heel.lerp(local,(1-tuck)*(1-hold))
+ sweepHock(pose,aLength,vertical)
  shaft.position.copy(pad)
  shaft.quaternion.setFromUnitVectors(vertical,end.subVectors(heel,pad).normalize())
  shaft.scale.y=aLength/shank

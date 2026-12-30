@@ -45,15 +45,18 @@ function contours(geo,tier){
    const random=(imul(0x7feb352d,sequence^(sequence>>>16))>>>0)/4294967296
    const probability=(tier===1?.654:.236)*(.447+.611*p.getW(i))
    if(random<probability){
-    if(broad){
-      const rows=tier===1?2:1
-      for(let j=0;j<rows;j++){
-        const a=i+(j?6:0),b=i+((j||rows===1)?9:6)
+    if(broad&&tier===1){
+      for(let j=0;j<2;j++){
+        const a=i+(j?6:0),b=i+(j?9:6)
         out.push(a,a+1,b,a+1,b+1,b,a+1,a+2,b+1,a+2,b+2,b+1)
       }
+    }else if(broad){
+      // Preserve the widest middle section for distant birds. Connecting
+      // only the two narrow ends turned the breast feathers into wires.
+      out.push(i+1,i+7,i+6,i+1,i+8,i+7,i+6,i+7,i+10,i+7,i+8,i+10)
     }else if(tier===1){
       out.push(i,i+1,i+2,i+1,i+3,i+2,i+2,i+3,i+4,i+3,i+5,i+4)
-    }else out.push(i,i+1,i+4,i+1,i+5,i+4)
+    }else out.push(i,i+3,i+2,i+2,i+3,i+5)
    }
    i+=broad?12:6
  }
@@ -106,7 +109,7 @@ function steelGaps(geo,tier){
 // reduction. Offline meshoptimizer passes use normal, UV, jaw, neck,
 // shoulder, leg and tail weights. Store only their three index streams.
 export async function scanLevels(loader){
- const {parser}=await loader.loadAsync('plumage/macaw-lod.glb')
+ const {parser}=await loader.loadAsync('plumage/macaw-lod.glb?v=soar-2')
  const {levels,count,faces}=parser.json.extras
  const indices=await Promise.all(levels.map(i=>parser.getDependency('accessor',i)))
  return {indices,count,faces}

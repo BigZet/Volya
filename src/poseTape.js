@@ -1,59 +1,13 @@
 // A rolling take contains transforms, never image pixels. Copy only nodes
 // that actually move (including individual flight feathers, brow, toes and
 // jaw). All meshes and materials are still those of the live player.
-import * as T from 'three'
+import {JointLog} from './jointLog'
 const seconds=10
 const capacity=657
-const stride=11
 const {abs,atan2,cos,sin,min,max}=Math
 const mix=(a,b,u)=>a+(b-a)*u
 const arc=(a,b,u)=>a+atan2(sin(b-a),cos(b-a))*u
 const idx=n=>n%capacity
-const qa=new T.Quaternion(),qb=new T.Quaternion()
-function write(o,t,j=0){
- const p=o.position,q=o.quaternion,s=o.scale
- t[j]=p.x;t[j+1]=p.y;t[j+2]=p.z
- t[j+3]=q.x;t[j+4]=q.y;t[j+5]=q.z;t[j+6]=q.w
- t[j+7]=s.x;t[j+8]=s.y;t[j+9]=s.z;t[j+10]=+o.visible
-}
-function unchanged(o,a){
- const p=o.position,q=o.quaternion,s=o.scale
- return p.x===a[0]&&p.y===a[1]&&p.z===a[2]&&q.x===a[3]&&q.y===a[4]&&q.z===a[5]&&q.w===a[6]&&s.x===a[7]&&s.y===a[8]&&s.z===a[9]&&+o.visible===a[10]
-}
-function staticPose(o,v){
- o.position.fromArray(v)
- o.quaternion.fromArray(v,3)
- o.scale.fromArray(v,7)
- o.visible=!!v[10]
-}
-class Joint{
- constructor(o){
-  this.o=o
-  this.initial=new Float64Array(stride)
-  write(o,this.initial)
-  this.last=this.initial.slice()
-  this.track=null
- }
- sample(n){
-  if(!this.track){
-   if(unchanged(this.o,this.initial))return
-   const a=this.track=new Float32Array(stride*capacity)
-   if(n>0)for(let k=0;k<capacity;k++)a.set(this.initial,k*stride)
-  }
-  write(this.o,this.track,stride*idx(n))
- }
- apply(i,j,u){
-  const v=this.track,o=this.o
-  if(!v)return
-  write(o,this.last)
-  const a=i*stride,b=j*stride
-  o.position.set(mix(v[a],v[b],u),mix(v[a+1],v[b+1],u),mix(v[a+2],v[b+2],u))
-  o.scale.set(mix(v[a+7],v[b+7],u),mix(v[a+8],v[b+8],u),mix(v[a+9],v[b+9],u))
-  o.quaternion.slerpQuaternions(qa.fromArray(v,a+3),qb.fromArray(v,b+3),u)
-  o.visible=!!v[(u<.5?a:b)+10]
- }
- restore(){if(this.track)staticPose(this.o,this.last)}
-}
 class Channel{
  constructor(target){
   this.target=target
@@ -83,14 +37,15 @@ function tracks(root,actor,shade){
  let nodes=[],seen=new Set()
  const add=a=>{if(a&&!seen.has(a)){nodes.push(new Channel(a));seen.add(a)}}
  const visit=o=>{
-  nodes.push(new Joint(o))
+  nodes.push(new JointLog(o,capacity))
   add(o.morphTargetInfluences)
   add(o.material?.userData?.molt?.value)
  }
  root.traverse(visit)
  shade?.traverse(visit)
- add(actor?.windFeathers?.wind?.value)
- add(actor?.windFeathers?.movement?.value)
+ for(const eye of actor?.eyes||[]){add(eye.gaze?.value);add(eye.veil?.value)}
+ for(const w of actor?.wings||[])add(w.web?.value)
+ for(const k of ['wind','movement','eddy','crest','breast','mantle'])add(actor?.windFeathers?.[k]?.value)
  return nodes
 }
 export class BirdTrack{
@@ -125,7 +80,7 @@ export class BirdTrack{
   let {i,j,u}=frame
   const a=this.path[i],b=this.path[j]
   if(!b.join)u=u===1?1:0
-  for(const item of this.body)item.apply(i,j,u)
+  for(const item of this.body)item.apply(i,j,u,frame.left,frame.right)
   this.was=this.node.visible
   this.node.visible=true
   return {x:mix(a.x,b.x,u),y:mix(a.y,b.y,u),z:mix(a.z,b.z,u),yaw:arc(a.yaw,b.yaw,u),

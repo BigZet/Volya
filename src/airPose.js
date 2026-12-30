@@ -1,8 +1,8 @@
 import {MathUtils} from 'three'
 import {clamp} from './shared'
 import {readFlow} from './upstroke'
-const {abs,PI,sin,cos,min,max}=Math
-const {damp,lerp,smoothstep:ease}=MathUtils
+const {PI,sin,min,max}=Math
+const {damp,smoothstep:ease}=MathUtils
 const pulse=x=>sin(PI*clamp(x,0,1))**2
 const agility=[1,.867,.78,.92,.968,.888]
 
@@ -78,6 +78,7 @@ export function transfer(a,flight,fly,landing,dt){
  const gap=flight?.clearance
  r.low=fly&&Number.isFinite(gap)?1-ease(gap,.046,.387):!fly&&plane?1-ease(downTime,.088,.236):0
  r.plane=plane&&!flight.grade&&!flight.rodYaw?r.low:0
+ r.floorGap=plane&&Number.isFinite(gap)?gap:null
  // The old perch is still beneath the tips on a touch-and-go even
  // when the floor ray has already switched to the ground below.
  if(springing)r.low=max(r.low,.596*(1-ease(r.bounce,.068,.236)))
@@ -107,35 +108,10 @@ export function attitudes(m,r){
   w.windup=r.windup;w.release=r.extension
   w.flow=r.flow;w.follow=r.afterbeat
   w.brakeArc=r.brakeArc;w.shock=r.shock||0
-  w.sweep=r.sweep;w.near=r.low;w.touch=r.contact;w.plane=r.plane
+  w.sweep=r.sweep;w.near=r.low;w.touch=r.contact;w.plane=r.plane;w.floorGap=r.floorGap
   w.vy=r.vy;w.turn=r.turn;w.surf=r.surf
   if(r.bounce===0)w.releaseSide=w.railSide||0
   w.kick=r.bounce==null?0:(w.releaseSide||0)*ease(r.bounce,0,.033)*(1-ease(r.bounce,.127,.237))
   w.arrive=r.braking;w.barrel=r.twist;w.candle=r.candle
  }
-}
-
-// When the body rotates in a bank the head can fix a landmark for a
-// fraction of a beat, make a fast saccade, then stabilize again. Keep
-// the player's deliberate look dominant and clear this on touchdown.
-export function lineOfSight(a,r,flight,air,turn,dt){
- const rate=flight?.yawSpeed||0
- const delta=clamp(rate*dt,-.331,.331)
- const lock=air*(1-ease(abs(turn),.228,.924))*(1-r.braking)
- const clock=a.clock/(2*PI)
- const cycle=clock-Math.floor(clock)
- const shift=ease(cycle,.433,.562)*(1-ease(cycle,.704,.789))
- const scanning=lock>.42&&abs(rate)>.37
- const age=r.fix=(r.fix||0)+dt
- if(scanning){
-  const angle=r.head||0
-  if(age>.214||age>.078&&shift>.279||abs(angle)>.429){
-    r.look=clamp(rate*.074,-.312,.312)
-    r.fix=0
-  }
-  const jump=1-ease(r.fix,0,.067)
-  r.head=clamp(lerp(angle-delta,r.look||0,jump*.917),-.448,.448)
- }else r.head=damp(r.head||0,0,15,dt)
- const yaw=lock*(r.head*.756+.071*r.turn)
- return yaw
 }

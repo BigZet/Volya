@@ -91,7 +91,7 @@ export function wing(g){
   else stale=0
   if(stale>.41)return stop('Впереди препятствие. Свободный полёт.')
   f.pairZoom=true
-  aimWing(trail,f,line[2],g.t,dt,input)
+  aimWing(trail,f,line[2],g.t,dt,input,mate.bird,mate)
  }
  function frame(){
   if(!g.active)return

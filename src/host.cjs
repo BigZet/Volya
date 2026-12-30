@@ -472,7 +472,15 @@ setInterval(()=>{
  for(const r of rooms.values()){
   if(!r.list.size)continue
   hook('tick',r,now)
-  if(r.list.size>1)all(r,{t:'frame',at:now,zone:r.s.zone,people:[...r.list.values()].map(p=>[p.id,...p.p,...p.rot,p.flags,p.motion,p.sampleAt||0])})
+  if(r.list.size>1){
+   const peers=[...r.list.values()]
+   const legacy=peers.some(p=>p.motion&&p.motion.length<63)
+   // During a rolling upgrade the previous viewer accepts at most the
+   // original 59 fields. Keep its wing pose usable in mixed sessions.
+   const people=peers.map(p=>[p.id,...p.p,...p.rot,p.flags,
+    legacy&&p.motion?.length>59?p.motion.slice(0,59):p.motion,p.sampleAt||0])
+   all(r,{t:'frame',at:now,zone:r.s.zone,people})
+  }
  }
 },50)
 setInterval(()=>{for(let ws of wss.clients)ws.count=0},1000)

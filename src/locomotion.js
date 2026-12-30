@@ -1,3 +1,4 @@
+import {airframes} from './morphometry'
 import {releasePhase,prepareCycle} from './wingPulse'
 import {strideLength} from './gait'
 import {jump} from './air'
@@ -10,12 +11,12 @@ const ease=(t,a,b)=>{
  const n=clamp((t-a)/(b-a),0,1)
  return n*n*(3-2*n)
 }
-export const pushTime=[.179,.144,.130,.161,.175,.151]
+export const pushTime=airframes.map(a=>a.compression)
 const reachTime=[.243,.209,.179,.209,.236,.198]
 const soles=new Vector3()
 export function prepareLeap(f){
  if(f.launchTime!=null||f.fly||f.dock)return
- f.launchTime=0;f.launchLength=pushTime[f.b]*(f.fast?.694:1)
+ f.launchTime=0;f.launchLength=pushTime[f.b]*(f.fast?.694:1)*(1+.23*(1-f.massProperties.fraction))
  f.kickRun=!f.seat&&!f.perched&&hypot(f.v.x,f.v.z)>.17
  f.launching=true;f.queued=false
  f.drive.launch=.001;f.drive.push=0
@@ -77,7 +78,10 @@ export function windUp(f,dt,k){
  const gate=f.caged&&f.doorOpen&&Math.cos(f.yaw)>.69&&z>.12
  const strength=f.caged?(gate?3.72:1.923):[3.426,8.52,5.63][f.zone]
  const carry=f.kickRun?1-.415*ease(hypot(f.v.x,f.v.z),.456,f.zone?2.36:1.26):1
- const push=strength*carry*(.313+.142*ease(-f.pitch,-.39,.38))*(1-.114*(f.cargo||0)-.12*(f.toyWeight||0))
+ // The shorter spring has a smaller push window. Preserve a little of
+ // its higher specific power instead of assigning identical speed.
+ const speed=(pushTime[0]/pushTime[f.b])**.249
+ const push=strength*carry*speed*(.313+.142*ease(-f.pitch,-.39,.38))*f.massProperties.freedom
  const magnitude=max(1,hypot(x,z)),aim=f.yaw
  const forward=max(-.526,z)
  f.v.x+=(cos(aim)*x-sin(aim)*forward)*push/magnitude
@@ -96,7 +100,7 @@ export function windUp(f,dt,k){
 
 export function releaseGrip(f,forward,phase){
  jump(f)
- const leg=f.v.y*clamp(1+.25*sin(f.pitch)*max(0,forward),.735,1.17)
+ const leg=f.v.y*Math.sqrt(f.massProperties.fraction)*clamp(1+.25*sin(f.pitch)*max(0,forward),.735,1.17)
  f.v.y=leg*(f.zone?.286:.348)
  f.flightKick=leg-f.v.y
  f.releaseStroke=phase
@@ -113,19 +117,36 @@ function lookAhead(f,h){
  const sinking=-v.y
  if(sinking<.092||h>max(1.41,sinking*.52+1.23)||f.dash||f.updraft||f.rise)return 2
  const frames=f.zone?8:6,time=reachTime[f.b]+.111
- let previous=h
+ const margin=f.floorMargin||0
+ const height=p.y-margin
+ const interval=time/frames
+ let previous=h-margin
+ if(previous<=0)return 0
  for(let k=1;k<=frames;k++){
-  const t=k*time/frames
+  const t=k*interval
   soles.set(p.x+t*v.x,p.y+.008,p.z+t*v.z)
   const ledge=f.below(soles)
-  const clearance=p.y-ledge-t*sinking
-  if(clearance<=.012){
-   if(previous>sinking*(time/frames)*1.6+.035)return t
-   return max(0,t-time/frames*clamp(-clearance/max(.0001,previous-clearance),0,1))
+  const clearance=height-ledge-t*sinking
+  if(clearance<=0){
+   // A changing roof or the front edge of a perch invalidates a
+   // straight interpolation through space. Refine first contact.
+   if(abs(previous-clearance-sinking*interval)>.004){
+     let from=t-interval,to=t
+     for(let i=0;i<6;i++){
+       const mid=.5*(from+to)
+       soles.set(p.x+mid*v.x,p.y+.008,p.z+mid*v.z)
+       if(height-f.below(soles)<=mid*sinking)to=mid
+       else from=mid
+     }
+     return to
+   }
+   // The interval test and interpolation must measure the very same
+   // surface. A 12 mm mismatch can flash the flare 100 ms too early.
+   return max(0,t-interval*clamp(-clearance/max(.0001,previous-clearance),0,1))
   }
   previous=clearance
  }
- return clamp(h/sinking,time,2)
+ return clamp((h-margin)/sinking,time,2)
 }
 export function readFeet(f,dt,x,y,z,facing,wasAir){
  const {p,drive:a}=f

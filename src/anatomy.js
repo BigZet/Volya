@@ -2,7 +2,7 @@ import {remember} from './disposition'
 import {tiered} from './birdLod'
 import {eyeSurface,updateEyes} from './eyelid'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {neckPath,neckPose,neckWeights} from './neck'
+import {neckPath,neckPose,neckWeights,cervicalInfluence} from './neck'
 import {padAngle,padAt,circularFoot} from './sway'
 import {wallPad,wallAngle,hookBill} from './clingPose'
 import {pose} from './posture'
@@ -12,6 +12,7 @@ import {tossAtBill} from './nutPlay'
 import {present} from './care'
 import {billFinish} from './billFinish'
 import {follicles,furrow,flutter} from './featherMotion'
+import {crownVanes} from './crownVanes'
 import {headBrace} from './thrust'
 import {breastWeights,chestRig} from './breast'
 import * as T from 'three'
@@ -20,8 +21,9 @@ import {clamp} from './shared'
 import {profiles} from './profiles'
 import {orbitShader,fillContour,breastVanes} from './contours'
 import {articulatedFoot,clutch} from './claws'
-import {rudder,steerTail} from './tailRig'
-import {splitHock} from './hock'
+import {steerTail} from './tailRig'
+import {contourTail as tailFan} from './tailPlumage'
+import {splitHock,sweepAnkle} from './hock'
 import {footSkin,tarsometatarsus} from './scutes'
 import {sails} from './wings'
 const ease=(a,b,v)=>{let k=clamp((v-a)/(b-a),0,1);return k*k*(3-2*k)}
@@ -48,16 +50,15 @@ function shellGeo(cols,rows,fn,flip=false,wrap=true){
  geo.setAttribute('fusion',new T.Float32BufferAttribute(blend,1))
  return geo
 }
-function closeMap(profile,isHorn=false,flight=false,sharedMolt=null){
+function closeMap(profile,isHorn=false,flight=false){
  let map=imageTex('plumage/'+profile.name+'.webp')
  const other=imageTex('plumage/'+profile.name+'fb.webp')
  const material=mat(0xffffff,isHorn?.48:.84,isHorn?.05:0,{map,vertexColors:true,side:T.DoubleSide})
- const molt=material.userData.molt=sharedMolt||{value:new T.Vector2()}
  material.onBeforeCompile=s=>{
-  s.uniforms.secondMap={value:other};s.uniforms.molt=molt
+  s.uniforms.secondMap={value:other}
   s.vertexShader='attribute vec2 facet;attribute float fusion;varying vec3 vOther;\n'+s.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nvOther=vec3(facet,fusion);')
-  if(flight)s.vertexShader='attribute vec4 mantle;varying vec4 vMantle;varying float vShoulder;varying vec3 contourPos;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vMantle=mantle;vShoulder=position.x;contourPos=position;')
-  s.fragmentShader=(flight?'uniform vec2 molt;varying vec4 vMantle;varying float vShoulder;varying vec3 contourPos;\n':'')+'uniform sampler2D secondMap;varying vec3 vOther;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+  if(flight)s.vertexShader='attribute vec4 mantle;varying vec4 vMantle;varying vec3 contourPos;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vMantle=mantle;contourPos=position;')
+  s.fragmentShader=(flight?'varying vec4 vMantle;varying vec3 contourPos;\n':'')+'uniform sampler2D secondMap;varying vec3 vOther;\n'+s.fragmentShader.replace('#include <map_fragment>',`
   vec4 birdPixel = texture2D(map,vMapUv);
   vec4 otherPixel = texture2D(secondMap,vOther.xy);
 
@@ -78,13 +79,20 @@ function closeMap(profile,isHorn=false,flight=false,sharedMolt=null){
     ${{
       love:`down*=mix(vec3(.57,.77,.98),vec3(.27,.595,1.08),band);
          down=mix(down,(.23+2.22*depth)*vec3(.009,.269,.421),rump);`,
-      sun:`down=mix(down,vec3(.09,.286,.021)*(.11+1.67*depth),smoothstep(.04,.38,lengthwise)*.85);
-         down=mix(down,vec3(.022,.091,.13)*(.23+depth),rump);`,
-      grey:`down*=mix(vec3(.754,.819,.887),vec3(.359,.391,.473),band); `,
+      sun:`float nape=smoothstep(-.18,.047,lengthwise);
+         vec3 saffron=mix(vec3(.977,.463,.009),vec3(.991,.634,.011),nape);
+         saffron=mix(saffron,vec3(.938,.39,.005),smoothstep(.19,.62,lengthwise));
+         float grain=clamp(.19+1.93*depth,.56,1.18);
+         down=mix(down,saffron*grain,.76+.21*nape);`,
+      grey:`down*=mix(vec3(.754,.819,.887),vec3(.359,.391,.473),band);
+         // Soften the shadows baked into the raised nape in the atlas.
+         // The actual contour feathers cast their own shadows here.
+         float neckBand=smoothstep(88.,131.,-contourPos.y)*(1.-smoothstep(364.,491.,-contourPos.y));
+         float nape=neckBand*smoothstep(274.,375.,contourPos.z);
+         melanin=mix(melanin,vec3(.143,.156,.174),.679*nape);`,
       white:`down*=1.0-.094*band; `
      }[profile.name]}
-    float lifted=mix(molt.x,molt.y,smoothstep(-26.,26.,vShoulder));
-    melanin=mix(melanin,down,clamp(vMantle.z*(.24+.76*lifted),0.,1.));
+    melanin=mix(melanin,down,clamp(vMantle.z,0.,1.));
   `:''}
   ${flight?orbitShader(profile):''}
   float plumageHeight = sqrt(dot(melanin,vec3(.261,.585,.154)));
@@ -109,7 +117,7 @@ function closeMap(profile,isHorn=false,flight=false,sharedMolt=null){
 }
 // Geometry is immutable. Skeletons, eyes, colour uniforms and poses
 // remain unique to the individual even when the flock shares a species.
-const bodies=new Map(),mantles=new Map(),fans=new Map(),feet=new Map(),bills=new Map()
+const bodies=new Map(),feet=new Map(),bills=new Map()
 function bodyShell(b){
  const p=b.profile
  if(bodies.has(p))return bindContours(b,bodies.get(p))
@@ -138,9 +146,29 @@ function bodyShell(b){
   }
   const billStart=p.upper[0][0],midpoint=p.upper[3][0],billEnd=p.lower.at(-1)[0]
   const nose=front-(b.b===2?17*ease(274,325,y)*ease(445,382,y):0)
+  // Stay above the feet and the baked shadow of the stationary
+  // bird. Its moving legs are already separate geometry.
+  let sideY=y
+  if(b.b===1||b.b===2){
+   const belly=Math.max(0,frontY-609)
+   if(b.b===1)frontW*=1-.165*ease(682,847,frontY)
+   else{
+    const edge=Math.max(0,y-1129)
+    sideY-=edge*edge/(edge+31)
+   }
+   frontY-=belly*belly/(belly+(b.b===1?224:229))
+  }
   if(b.b===3){frontY-=Math.max(0,(frontY-579)*.44);frontW=Math.min(frontW,146)}
   if(b.b===4)frontY-=Math.max(0,(frontY-647)*.24)
   let angle=u*TAU,co=Math.cos(angle),si=Math.sin(angle)
+  if(b.b===3&&co<-.131){
+   // Follow the grey's oblique, white-edged nape feathers over
+   // the rounded back of the head. Keep the cheeks unchanged.
+   const nape=ease(.133,.844,-co)*ease(96,164,y)*(1-ease(361,493,y))
+   raise*=1-.193*nape
+   rearW*=1+.162*nape
+   rearY+=nape*(2.26*(Math.sin(si*6.37+.027*y)+.51*Math.sin(13.71*si-.016*y))+6.42*(1-Math.abs(si)))
+  }
   const z=mix(nose,back,.5-.5*co)
   const skull=ease(p.chin+10,p.chin-90,y)
   const bill=p.upper[0][0]
@@ -213,7 +241,7 @@ function bodyShell(b){
   const baseDark=.185*ease(.685,1,v)+.231*(1-chin)*f*ease(.33,.904,co)
   const wingOcclusion=ease(p.shoulder[1]-70,p.shoulder[1]+75,y)*ease(.52,.06,Math.abs(co))*ease(.96,.73,v)
   const light=C(0xffffff).multiplyScalar(1-baseDark-wingOcclusion*.18)
-  return {p:p0,uv:uv(sideZ,y+6*(1-cap)),fb:[faceX/1536,1-(faceY+8*(1-cap))/1024],blend,c:light}
+  return {p:p0,uv:uv(sideZ,sideY+6*(1-cap)),fb:[faceX/1536,1-(faceY+8*(1-cap))/1024],blend,c:light}
  }
  // Fit an orthonormal frame at each socket directly from its surface tangents.
  b.sockets=[]
@@ -304,6 +332,7 @@ function bodyShell(b){
   detail.push(arr)
  }
  breastVanes(b.b,p,detail,sample,noise)
+ crownVanes(p,detail,sample)
  const ix=[],vv=[],uv0=[],uv2=[],bl=[],colors=[],ns=[]
  for(let piece of detail){
   let k=bl.length
@@ -329,10 +358,7 @@ function bodyShell(b){
    const quill=geom===featherGeo?Math.floor(i/12)*12+4:i
    const rootZ=geom.attributes.position.getZ(quill)
    const rootY=-geom.attributes.position.getY(quill)
-   const dorsal=ease(p.neckZ-p.foot*.105,p.neckZ+p.foot*.128,rootZ)
-   const high=mix(p.chin-21,p.neckY-p.foot*.082,dorsal)
-   const low=mix(p.chin+p.foot*.185,p.neckY+p.foot*.159,dorsal)
-   const influence=1-ease(high,low,rootY)
+   const influence=cervicalInfluence(p,rootY,rootZ)
    neckWeights(ids,weights,2,influence)
    const u=geom.attributes.position.getX(i),by=(y-p.chin)/p.foot
    const [,near,far,r]=at(p.body,y)
@@ -372,7 +398,7 @@ function bindContours(b,{base,featherGeo,sockets}){
  const skeleton=new T.Skeleton([trunkBone,neckBone,...vertebrae,...breast],[new T.Matrix4(),frame,...vertebrae.map(()=>frame.clone()),...inverse])
  const coat=b.coat=closeMap(p,false,true)
  for(const geom of [base,featherGeo]){
-  const layer=new T.SkinnedMesh(geom,geom===base?coat:closeMap(p,false,true,coat.userData.molt))
+  const layer=new T.SkinnedMesh(geom,geom===base?coat:closeMap(p,false,true))
   g.add(layer);layer.castShadow=layer.receiveShadow=true;layer.frustumCulled=false
   layer.bind(skeleton,new T.Matrix4())
   if(geom===featherGeo)b.fringe=layer
@@ -572,166 +598,6 @@ function coronet(b,pivot){
  b.crestSkeleton=new T.Skeleton(joints,joints.map(()=>new T.Matrix4()))
  crest.bind(b.crestSkeleton,new T.Matrix4())
 }
-function folded(b,k){
- const {profile:p,g,skin}=b
- let [x,y,z]=p.shoulder
- const h=group(g,k*x,-y,z),key=p.name+k
- if(mantles.has(key)){
-   mesh(h,mantles.get(key),skin)
-   return h
- }
- const a=p.wings[0][0],t=p.wings.at(-1)[0]
- const surface=(u,v,extrude=0)=>{
-  let pos=mix(a,t,v),[,f,r,cx,rx]=at(p.wings,pos)
-  const tip=ease(.27,.87,v)
-  cx*=.89-.46*tip
-  rx*=.97+.09*tip
-  let s=Math.sin(u*TAU),c=Math.cos(u*TAU)
-  let x1=cx+(rx+extrude)*s
-  x1-=cx*(c<0?.66:0)*c*c
-  const edge=Math.sin(31*u-3.23*v)*.0022*p.foot+Math.sin(89*u-v*12.9)*.0021*p.foot
-  let z1=mix(f,r,.5-.5*c)-extrude*c-c*edge+ease(.14,.91,-c)*p.foot*.012
-  let q=mix(f,r,.5-.44*c)
-  if(p.name==="white")q=Math.min(q,at([[620,425],[733,537],[820,578],[908,626],[1011,684],[1135,754],[1251,819],[1308,843],[1380,851]],pos)[1])
-  let shade=1-.11*ease(0,-.7,s)-.03*ease(.09,0,v)-.07*ease(.86,1,v)
-  const width=clamp(x1/([0,210,339,316,276][b.b]),-.01,.99)
-  return {p:[k*(x1-x),y-pos,z1-z],uv:uv(q,pos),fb:[(p.back-k*width*(b.b===4?143:193))/1536,1-([0,304,349,260,385][b.b]+(b.b===4?548:601)*v)/1024],blend:ease(.39,.949,-c),c:C(0xffffff).multiplyScalar(shade)}
-  }
- const geo=shellGeo(54,62,surface,k<0)
- // Give the upper wing its own relief and wind-swept, overlapping coverts.
- const random=rng(7),feathers=[]
- for(let band=0;band<7;band++){
-  const num=band<4?11:9
-  for(let i=0;i<num;i++){
-   let v=.037+.087*band+.038*random(),u=.107+(i+random()*.28)/num*.352
-   let length=(.105+.034*random())*(band>3?1.68:1)
-   let scale=(t-a)*(.012+random()*.0098)
-   feathers.push({u,v,length,scale})
-  }
- }
- let line=feathers.length*5
- const detail=shellGeo(5,line-1,(u,v)=>{
-   let j=Math.round(v*(line-1)),item=feathers[Math.floor(j/5)],h=(j%5)/4
-   let width=.028*Math.sin((.059+h*.935)*PI)**.44,offset=u*2-1
-   let du=offset*width+h*.013
-   let raise=item.scale*(h**1.7-.24+.11*Math.cos(offset*PI)-offset*offset*.27)
-   let vtx=surface(item.u+du,item.v+h*item.length,raise)
-   vtx.c.multiplyScalar(.94+.06*h-.067*offset*offset)
-   return vtx
- },k<0,false)
- let ix=[]
- for(let i=0;i<line-1;i++)if(i%5!==4)for(let j=0;j<5;j++){
-  let l=i*6+j
-  ix.push(...(k<0?[l,l+6,l+1,l+1,l+6,l+7]:[l,l+1,l+6,l+1,l+7,l+6]))
- }
- detail.setIndex(ix);detail.computeVertexNormals()
- const shell=mergeGeometries([geo,detail])
- shell.userData.shared=geo.userData.shared=true
- tiered(shell,[[54,62]],geo)
- mantles.set(key,shell)
- mesh(h,shell,skin)
- return h
-}
-function tailSurface(b){
- const map=tex('rectrix-grain',()=>canvasTex(256,640,(c,w,h)=>{
-  let rand=rng(13)
-  c.fillStyle='#d6d6d6';c.fillRect(0,0,w,h)
-  for(let side of [-1,1]){
-   for(let i=0;i<798;i++){
-    let v=rand(),y=i-98
-    c.strokeStyle='rgba('+(v<.6?'255,255,255':'30,30,30')+','+(.081+.156*rand())+')'
-    c.lineWidth=.45+rand()*1.74
-    c.beginPath();c.moveTo(w*.5,y)
-    c.bezierCurveTo(w*.5+side*54,y+27,w*.5+side*83,y+61,w*.5+side*w*.5,y+113+rand()*12)
-    c.stroke()
-   }
-  }
-  c.strokeStyle='#ffffff52';c.lineWidth=3;c.beginPath();c.moveTo(w*.5,0);c.lineTo(w*.5,h);c.stroke()
- }))
- return mat(0xffffff,.76,.012,{map,vertexColors:true,bumpMap:map,bumpScale:.000069,side:T.DoubleSide})
-}
-function tailFan(b){
- const {profile:p,g}=b
- // Ventral coverts close the gap beneath the folded primaries. The shaft
- // of each rectrix curves away from its neighbors rather than lying flat.
- const rectrices=[
- null,
- [[704,450,98,96],[769,485,105,131],[861,548,109,105],[978,636,103,82],[1080,699,101,68],[1214,772,87,48],[1358,868,67,32],[1516,985,13,7]],
- [[970,576,174,123],[1072,668,166,141],[1170,750,157,134],[1297,812,149,91],[1401,891,121,53],[1494,969,24,12]],
- [[958,542,168,105],[1098,620,164,127],[1180,701,174,131],[1243,761,184,120],[1306,815,176,95],[1387,873,173,79],[1467,950,119,41]],
- [[999,529,157,92],[1093,596,150,107],[1191,675,158,102],[1296,731,151,97],[1395,824,128,72],[1492,896,89,29]]
- ][b.b]
- const [y,z,w]=rectrices[0],[ty,tz]=rectrices.at(-1),scale=ty-y
- const fan=group(g,0,-y,z),r=rng(10)
- if(fans.has(p)){
-   const cached=fans.get(p)
-   b.coverts=mesh(fan,cached.cover,b.skin)
-   b.steer=rudder(fan,cached.tail,tailSurface(b))
-   return fan
- }
- const ventEnd=[0,.415,.623,.531,.692][b.b]
- const primary=[null,
- [[819,452,121],[963,582,80],[1094,681,62],[1214,759,53],[1368,863,42],[1462,937,17]],
- [[1107,648,126],[1217,733,118],[1325,817,92],[1431,916,41],[1468,949,24]],
- [[1113,575,102],[1199,656,126],[1263,737,125],[1320,803,113],[1397,877,70],[1454,935,32]],
- [[1030,504,136],[1198,654,132],[1292,716,89],[1382,787,73],[1468,897,44]]][b.b]
- const cover=mesh(fan,shellGeo(36,34,(u,v)=>{
-   const c=Math.cos(u*TAU),s=Math.sin(u*TAU),l=v*ventEnd
-   const [h,mean,span,d]=at(rectrices,mix(y,ty,l))
-   let edge=(.824+.19*Math.sin(v*PI))*(1-.9998*v**8)**.487
-   const dz=mean-z-c*d*edge-.066*w,dx=s*edge*span
-   let py=mix(y+22,Math.min(ty,y+scale*l+32),.95)
-   let px=mean-c*d*edge*.65+13
-   if(b.b===1)px=Math.max(px,341+((h-750)*.676))
-   if(b.b===2)px=Math.max(px,617+((h-1120)*.612))
-   if(b.b===3)px=Math.min(px,504+((h-1060)*.51))
-   return {p:[dx,-scale*l+edge*3*Math.sin(u*14+v*12),dz],uv:uv(px,py),c:C(0xffffff).multiplyScalar(.807+.108*v)}
-  }),b.skin)
- b.coverts=cover
- const all=[]
- const colors=[null,
- [0xd0a003,0xb8a92a,0x327356,0x1e6177],
- [0x206569,0x3e99b8,0x407b4b,0x90b14d],
- [0x942329,0xd72c2b,0xd72b2a,0xc61c25],
- [0xb7aa81,0xe8debc,0xf0e6cc,0xefe5c2]][b.b]
- for(let i=-6;i<=6;i++){
-  let side=i/6,idx=Math.abs(side),jitter=r()*.05
-  let len=1-idx**1.88*[0,.357,.167,.101,.142][b.b]-jitter*.376
-  if(i===0)len=1
-  const o=shellGeo(10,36,(u,v)=>{
-   const d=u*2-1,l=v*len
-   let end=(1-.999*v**(b.b===1?6:13))**.58
-   const [h,mean,span,depth]=at(rectrices,mix(y,ty,l))
-   let width=w*(.39-.065*v)*end
-   let dx=side*(.702*span+.33*w*l)+width*d
-   let arch=.897-1.365*idx-.448*d*Math.sign(side)-.139*d*d-.026*Math.abs(d)+.075*Math.sin(l*6.7+side*7.1)
-   // The bases of the central rectrices lie underneath the rump.
-   // Develop their camber as they emerge, avoiding an exposed stalk
-   // between the flanking feathers when the tail spreads in flight.
-   const insertion=1-ease(.014,.443,l)
-   const dh=depth*arch*(1-.34*l)*(1-.827*insertion)
-   let dz=mean-z+dh*.784
-   let py=mix(primary[0][0],primary.at(-1)[0],l)
-   if(b.b===3)py=mix(1227,1446,l)
-   const [,center,breadth]=at(primary,py)
-   let px=center+(.613-.97*idx+.24*d)*breadth
-   const shaft=1-ease(.01,.16,Math.abs(d))
-   let val=(.68+.34*ease(0,.69,v))*(1-.1*idx-.162*d*d+.147*shaft)
-   if(b.b===3)val*=.83
-   const transition=b.b===2?ease(.47,.76,v+idx*.079):ease(.13,.8,v)
-   const tone=tint(colors[0],colors[1],ease(.14,.45,v))
-   tone.lerp(tint(colors[2],colors[3],ease(.45,.99,v)),transition)
-   tone.multiplyScalar((val+.138)*1.412*(1-.195*d*d))
-   return {p:[dx,y-h+dh*.36, dz],uv:[u,1-v],c:tone}
-  },true,false)
-  all.push(o)
- }
- const tail=mergeGeometries(all)
- tiered(cover.geometry,[[36,34]])
- fans.set(p,{tail,cover:cover.geometry})
- b.steer=rudder(fan,tail,tailSurface(b))
- return fan
-}
 function toes(b,k){
  const {profile:p,g}=b,[z,y,z1,y1,w]=p.thigh
  const x=k*p.legX,foot=group(b.root,x,0,0)
@@ -810,12 +676,12 @@ export class LivingBird{
   this.skin=closeMap(p);this.horn=closeMap(p,true)
   this.head=group(this.g,0,-p.neckY,p.neckZ)
   bodyShell(this);headDetails(this)
-  this.tail=tailFan(this);this.folded=[folded(this,-1),folded(this,1)]
+  this.tail=tailFan(this)
   this.legs=[toes(this,-1),toes(this,1)]
   const axes=this.anchors=group(this.obj)
   const scale=p.size*p.foot/.614
   axes.scale.setScalar(scale)
-  this.wings=[-1,1].map(k=>sails(axes,b,k,p.wingScale*1.12,skin))
+  this.wings=[-1,1].map(k=>sails(axes,b,k,p.wingScale*1.12,skin,this))
   furrow(this)
   this.glance=[0,0,0];this.target=[0,0,0];this.next=0
  }
@@ -823,7 +689,6 @@ export class LivingBird{
  update(t,dt,fly,walk,fast,pitch,lean=0,gliding=0,landing=0,flight=null){
   let s=this.phase,p=this.profile
   let {nibble,restLeg,grip,balance,compression,stretch,m,support,settling,step,beat,peck,call,preen,dance,love,shake,spread,air,flare,tilt,bank,bob,wingPitch,thrust,squash,q}=pose(this,t,dt,fly,walk,fast,pitch,lean,gliding,landing,flight)
-  this.coat.userData.molt.value.set?.(ease(.11,.648,m.wings[0].open),ease(.11,.648,m.wings[1].open))
   const sway=p.size*p.foot*bob
   const ribHeight=p.size*p.foot*(.235/.614)*air
   this.root.position.x=ribHeight*Math.sin(bank)
@@ -833,6 +698,10 @@ export class LivingBird{
   this.body.position.x=-p.legX*(.537*restLeg+.105*step+.114*m.transfer)
   this.body.position.z=p.foot*(m.translate+(-.024-.052*peck)*(1-air)+.047*balance)
   this.body.position.y=p.foot*(.47-(.029*peck+.012*step*step)*(1-air))
+  // Leave the uphill hock a little less flexed on a steep branch.
+  // The pads stay on the same tangent as the pelvis takes the load.
+  const relief=this.b===2?.0036:this.b===3?.0019:0
+  if(relief)this.body.position.y+=relief*ease(.434,.701,Math.abs(this.sway.grade))/this.root.scale.y
   this.body.position.x+=m.cling.delta.x/this.root.scale.x
   this.body.position.y+=m.cling.delta.y/this.root.scale.y
   this.body.position.z+=m.cling.delta.z/this.root.scale.z
@@ -854,7 +723,7 @@ export class LivingBird{
   hookBill(this)
   this.neckBone.position.copy(this.head.position)
   this.neckBone.quaternion.copy(q)
-  neckPose(this.vertebrae,this.neckBone,p.foot,m.puff+.438*m.nap)
+  neckPose(this.vertebrae,this.neckBone,p.foot,m.puff+.438*m.nap,this.pose)
   const alpha=Math.sin(tilt),beta=Math.cos(tilt)
   // Place the bases of the flight feathers between the scapulae. All
   // attachment coordinates rotate about the same pivot as the sternum.
@@ -882,7 +751,7 @@ export class LivingBird{
   for(let i=0;i<2;i++){
    let sign=i?1:-1
    const leg=this.legs[i],wing=m.wings[i]
-   const {x,z,lift,rest,extend,tuck,toe,point,toeKick:kick,take,hold,airReach,crosswind,airPitch}=m.legs[i]
+   const {x,z,lift,rest,extend,poseTuck,toe,point,toeKick:kick,take,hold,airReach,crosswind,airPitch}=m.legs[i]
    // Work back from the pad contact. The shank may rotate with the
    // body only once the foot is clear of the branch.
    const akY=-p.foot*(.357+.023*airReach)
@@ -899,35 +768,28 @@ export class LivingBird{
    // must vanish from an extended foot, especially on a banked flare.
    const baseX=pointAt.x-this.root.position.x/size.x
    const baseY=pointAt.y-(this.root.position.y-sway)/size.y,baseZ=pointAt.z
-   leg.position.x=mix(baseX*upright+baseY*roll*size.y/size.x,sign*p.legX+.029*p.foot*crosswind,tuck)
-   leg.position.y=mix(baseY*upright-baseX*roll*size.x/size.y,flightY,tuck)
-   leg.position.z=mix(baseZ,flightZ,tuck)
+   leg.position.x=mix(baseX*upright+baseY*roll*size.y/size.x,sign*p.legX+.029*p.foot*crosswind,poseTuck)
+   leg.position.y=mix(baseY*upright-baseX*roll*size.x/size.y,flightY,poseTuck)
+   leg.position.z=mix(baseZ,flightZ,poseTuck)
    handTarget(this,m.legs[i],i,leg.position)
-   leg.rotation.set(mix(-.149*toe+.117*point-.133*kick,tilt-.243+airPitch,tuck),m.legs[i].yaw,-bank*(1-tuck),'ZXY')
+   leg.rotation.set(mix(-.149*toe+.117*point-.133*kick,tilt-.243+airPitch,poseTuck),m.legs[i].yaw,-bank*(1-poseTuck),'ZXY')
    wallPad(this,i,leg.position)
    padAngle(this,leg.quaternion,bank)
    wallAngle(this,i,leg.quaternion)
+   sweepAnkle(this,leg,sign,m.legs[i])
    splitHock(this,leg,sign,m.legs[i],peck,squash)
    const digits=leg.userData.digits
-   leg.userData.claw.rotation.x=-.164*toe+.276*rest-tuck*.926+.249*point-.198*kick-.39*extend+1.361*hold
-   leg.userData.claw.scale.setScalar(1-.137*tuck-.066*rest-.031*hold)
+   leg.userData.claw.rotation.x=-.164*toe+.276*rest-poseTuck*.926+.249*point-.198*kick-.39*extend+1.361*hold
+   leg.userData.claw.rotation.x*=1-m.legs[i].flightTuck
+   leg.userData.claw.scale.setScalar(1-.137*poseTuck-.066*rest-.031*hold)
    const unit=digits.scale.z*this.root.scale.z
    m.legs[i].clearance=(dy*size.y+sway)/unit
    m.legs[i].anklePitch=leg.userData.claw.rotation.x-.149*toe+.117*point-.133*kick
    clutch(digits,m.legs[i],mix(support,.008,Math.max(hold,m.cling.weight)),unit)
    circularFoot(digits,size)
-   const w=this.wings[i],fold=this.folded[i],slide=wing.open
-   const retract=ease(.186,.674,slide),part=Math.sin(Math.PI*retract)
-   fold.scale.set(1-.527*retract,1-.17*retract,1-.228*retract)
-   fold.position.x=sign*p.shoulder[0]*(1-.847*retract+.178*part+.076*wing.puff+.037*wing.shiver+.074*wing.brush)
-   fold.visible=retract<.996
-   fold.rotation.z=-sign*(.056*wing.puff+.115*wing.brush-.12*part)
-   fold.rotation.x=.073*wing.brush-.076*wing.stretch
+   const w=this.wings[i],slide=wing.open
    w.update(this.clock,slide,air,wingPitch,bank,sway/this.anchors.scale.x,this.glide,y0,z0,flare,wing)
   }
-  const vent=1-ease(.496,.909,spread)
-  this.coverts.scale.set((1-.267*spread)*vent,(1-.39*spread)*vent,(1-.41*spread)*vent)
-  this.coverts.visible=vent>.008
   flutter(this,t,dt,this.pose.care)
   steerTail(this,t,dt,lean)
  }

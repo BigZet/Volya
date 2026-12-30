@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {JointLog} from './jointLog'
 import {Bird} from './birds'
 import {rollBody} from './stunts'
 import {motionReel,labHz,labFrames,Pilot} from './flightLabMotion'
@@ -11,49 +12,14 @@ const matrixOrigin=o=>point().setFromMatrixPosition(o.matrixWorld)
 const midpoint=(a,b)=>a.clone().lerp(b,.5)
 const tilt=(a,b)=>Math.atan2(b.y-a.y,hypot(b.x-a.x,b.z-a.z))
 const transform=(o,x,y,z)=>point(x,y,z).applyMatrix4(o.matrixWorld)
-const length=11
-function write(o,a,k){
- o.position.toArray(a,k);o.quaternion.toArray(a,k+3);o.scale.toArray(a,k+7)
- a[k+10]=+o.visible
-}
-function differs(o,a){
- const {position:p,quaternion:q,scale:s}=o
- return p.x!==a[0]||p.y!==a[1]||p.z!==a[2]||q.x!==a[3]||q.y!==a[4]||q.z!==a[5]||q.w!==a[6]||
-  s.x!==a[7]||s.y!==a[8]||s.z!==a[9]||+o.visible!==a[10]
-}
-// Record transforms only after they first change. Dense feather geometry
-// remains on the GPU. A backward seek restores joints, translucent lids,
-// vanes and folded-wing material blending from exactly the same instant.
-class BoneTrack{
- constructor(o){
-  this.o=o
-  this.initial=new Float64Array(length)
-  this.values=null
-  this.start=labFrames
-  write(o,this.initial,0)
- }
- capture(i,rolling=false){
-  if(!this.values){
-   if(!differs(this.o,this.initial))return
-   this.start=rolling?0:i
-   this.values=new Float32Array(length*(labFrames-this.start))
-   // A bone may first move after the live window has already wrapped.
-   // Its earlier stored poses must still restore the exact bind pose.
-   if(rolling)for(let k=0;k<min(i,labFrames);k++)this.values.set(this.initial,k*length)
-  }
-  write(this.o,this.values,length*(i%labFrames-this.start))
- }
- pose(i){
-  const o=this.o,original=i<this.start,v=original?this.initial:this.values,k=original?0:length*(i-this.start)
-  o.position.fromArray(v,k);o.quaternion.fromArray(v,k+3).normalize();o.scale.fromArray(v,k+7)
-  o.visible=!!v[k+10]
- }
-}
+// Geometry stays on the GPU. Each take stores its moving joints and
+// the small set of shader channels that carry eyelids and feather flow.
 function shaders(actor){
  const vectors=new Set()
  const add=u=>{if(u?.value?.toArray&&u.value.fromArray)vectors.add(u.value)}
  for(const eye of actor.eyes||[]){add(eye.gaze);add(eye.veil)}
- for(const k of ['wind','movement','eddy'])add(actor.windFeathers?.[k])
+ for(const w of actor.wings||[])add(w.web)
+ for(const k of ['wind','movement','eddy','crest','breast','mantle'])add(actor.windFeathers?.[k])
  for(const surface of [actor.model?.material,actor.coat,actor.skin])add(surface?.userData?.molt)
  return [...vectors].map(v=>{
   const n=v.toArray().length,a=new Float32Array(labFrames*n)
@@ -67,6 +33,7 @@ function tip(w){
  if(w.rig){
   if(!w.pivot.visible)return null
   const p=w.rig.data[0]
+  if(p?.finger)return point().subVectors(p.end,p.pin).applyMatrix4(p.finger.matrixWorld)
   return p?.tip?point().subVectors(p.end,p.hinge).applyMatrix4(p.tip.matrixWorld):null
  }
  const bone=movingObject(w.pivot)?.[3]
@@ -201,7 +168,7 @@ export class PoseTape{
   const a=this.actor=new Bird(this.car,b,skin)
   a.phase=.681+b*.221
   a.target=[.041,-.131,.013];a.next=2.21
-  this.tracks=[];this.uniforms=shaders(a)
+  this.tracks=[];this.uniforms=shaders(a);this.origin=0
   this.next=0;this.pre=-17;this.ready=false
   this.last=-1;this.isolated=-1
   this.bounds={ground:new T.Box3(),perch:new T.Box3(),air:new T.Box3()}
@@ -228,11 +195,12 @@ export class PoseTape{
   f.points=marks(a)
   if(!save)return
   if(!i&&!this.tracks.length){
-   a.obj.traverse(o=>this.tracks.push(new BoneTrack(o)))
+   a.obj.traverse(o=>this.tracks.push(new JointLog(o,labFrames)))
    this.surfaces=surfaces(a)
   }
-  for(const track of this.tracks)track.capture(i,this.live)
-  for(const channel of this.uniforms)channel.capture(f.slot??i)
+  const slot=f.slot??i
+  for(const track of this.tracks)track.capture(i,slot)
+  for(const channel of this.uniforms)channel.capture(slot)
   if(i%4===0){
    const kind=f.fly||f.points.open>.15||f.shift?'air':f.seat?'perch':'ground'
    f.bounds=envelope(this.surfaces,f.points)
@@ -246,7 +214,7 @@ export class PoseTape{
  }
  seal(){
   if(!this.live||!this.ready)return
-  const offset=this.frames[0].i
+  const offset=this.origin=this.frames[0].i
   while(this.reel.events.length&&this.reel.events.at(-1).i>this.frames.at(-1).i)this.reel.events.pop()
   for(const e of this.reel.events)e.i-=offset
   for(const f of this.frames)f.i-=offset
@@ -255,7 +223,7 @@ export class PoseTape{
  }
  finish(){
   framing(this.frames)
-  this.tracks=this.tracks.filter(t=>t.values)
+  this.tracks=this.tracks.filter(t=>t.moving)
   this.surfaces=null
  }
  advance(budget=12){
@@ -282,7 +250,7 @@ export class PoseTape{
   this.last=i
   follow(this.car,f)
   const slot=f.slot??i
-  for(const track of this.tracks)track.pose(slot)
+  for(const track of this.tracks)track.pose(this.origin+i,slot)
   for(const channel of this.uniforms)channel.pose(slot)
   this.car.updateMatrixWorld(true)
   return f

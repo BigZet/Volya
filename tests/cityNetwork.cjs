@@ -58,13 +58,17 @@ async function mail(a,b){
 }
 async function trade(a,b){
  await a.use('monger')
+ await until(()=>b.s.alley.market)
  assert.ok(b.s.alley.market)
  const goods=dealOptions(a.s.alley)[0]
  const ticket=async(p,shop,m)=>{
     p.go(shop)
     p.send({t:'till',shop,...m});await wait(99)
  }
- for(const k of goods)await ticket(a,'boss',{a:'add',k})
+ for(const [i,k] of goods.entries()){
+    await ticket(a,'boss',{a:'add',k})
+    await until(()=>b.s.alley.plan.length===i+1)
+ }
  assert.deepEqual(b.s.alley.plan,goods)
  await ticket(a,'boss',{a:'seal'})
  assert.ok(!a.s.alley.loftKey,'Empty escrow rejected')
@@ -76,8 +80,10 @@ async function trade(a,b){
  }
  await ticket(a,'boss',{a:'put'})
  await ticket(b,'boss',{a:'put'})
+ await until(()=>a.s.alley.coffer.length===5)
  assert.equal(a.s.alley.coffer.length,5)
  await ticket(b,'boss',{a:'seal'})
+ await until(()=>b.s.alley.truce&&a.s.alley.loftKey)
  assert.ok(b.s.alley.truce&&a.s.alley.loftKey)
  assert.ok(a.achieved('pooled')&&b.achieved('syndicate'))
 }

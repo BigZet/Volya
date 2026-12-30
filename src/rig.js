@@ -6,10 +6,10 @@ import {cheekPlumes} from './malar'
 import {furrow,flutter} from './featherMotion'
 import {headBrace} from './thrust'
 import {breastWeights,chestRig} from './breast'
-import {scanHock,legSkin,macawStance} from './hock'
+import {scanHock,legSkin,macawStance,sweepAnkle} from './hock'
 import {steerTail} from './tailRig'
 import {rectrices} from './rectrices'
-import {blueMacaw,downAzure} from './ararauna'
+import {blueMacaw,scarletMantle,downTint} from './ararauna'
 import {eyeSurface,updateEyes} from './eyelid'
 import {neckPath,neckPose,neckWeights} from './neck'
 import {padAngle,padAt} from './sway'
@@ -112,7 +112,7 @@ export function prepareBirds(){
    for(const name of ['sun','sunfb','love','lovefb','grey','greyfb','white','whitefb','wing']) imageTex('plumage/'+name+'.webp')
    const loader=new GLTFLoader()
    pending=Promise.all([
-     loader.loadAsync('plumage/scarlet.glb'),
+     loader.loadAsync('plumage/scarlet.glb?v=soar-1'),
      scanLevels(loader).catch(()=>null)
    ]).then(([gltf,detail])=>{
   reduced=detail
@@ -174,6 +174,23 @@ export function bindScan(src,b,detail){
    X=v.x;H=v.y;Z=v.z
   }
   form(v.set(X,H,Z));palate(v);X=v.x;H=v.y;Z=v.z
+  // The scanned hook curves 3 mm to one side below the tomium. Centre
+  // its tip on the orbital midline once, before the rigid skull is bound.
+  X-=.00303*ease(.481,.442,H)*ease(-.184,-.198,Z)
+  // Measure along the inclined keel and out through the back. A horizontal
+  // cut through the old scan crumples the nape as the skull moves forward.
+  const length=.805*(Z-.006)-.593*(H-.310)
+  const ridge=.593*(Z-.006)+.805*(H-.310)
+  const streamline=ease(-.216,-.117,length)*ease(.114,-.024,length)*ease(.132,.157,H)
+  const sternum=(.020+.007*ease(-.067,-.123,length))*streamline*ease(-.031,-.117,ridge)*ease(.108,.029,Math.abs(X))
+  const saddle=ease(-.132,-.072,length)*ease(.013,-.053,length)
+  const back=ease(.006,.076,length)*ease(.222,.169,length)
+  const collar=(.014*saddle-.00237*back)*ease(.029,.103,ridge)*ease(.102,.029,Math.abs(X))
+  H+=.805*(sternum+collar)
+  Z+=.593*(sternum+collar)
+  const sleeve=1-ease(.412,.43,H)*ease(-.153,-.164,Z)
+  const throatLine=ease(.317,.382,H)*ease(.448,.424,H)*ease(-.091,-.151,Z)*sleeve
+  Z+=(.011+.006*ease(.381,.437,H))*throatLine*ease(.086,.021,Math.abs(X))
   // The scanned feet are fused at the rear. End each feathered leg in
   // a closed cuff on the hock, so all four new digits can flex freely.
   if(H<.067&&Z<.096&&Math.abs(X)<.123){
@@ -183,10 +200,36 @@ export function bindScan(src,b,detail){
     H=mix(.051,H,cuff)
     Z=mix(.022,Z,cuff)
   }
-  pos.push(X,H,Z)
-  natural.push(X,y,Z)
+  // Taper the ventral contour into the thighs. The ankle cuff and
+  // shoulder stay fixed as the legs tuck up against the belly in flight.
+  const vent=ease(-.004,.074,length)*ease(.194,.112,length)*
+    ease(-.068,-.144,ridge)*ease(.092,.123,H)
+  const thigh=vent*(.637+.363*ease(.026,.066,Math.abs(X)))
+  const flank=X*(1-.181*vent),tucked=Z+.012*thigh
+  pos.push(flank,H+.012*thigh,tucked)
+  natural.push(flank,y,tucked)
   norm.fromBufferAttribute(normal,j).applyAxisAngle(Y,rot)
   norm.set(-norm.x,norm.y,-norm.z).applyAxisAngle(ZAxis,-.195*head).applyAxisAngle(Y,-.101*head)
+  // The compressed grooves under the raised collar still retain the shadow
+  // of the old folded shoulder. Point the plumage along the neck envelope.
+  const grooves=ease(.379,.444,H)*ease(.602,.553,H)*ease(-.106,-.047,Z)*ease(.071,.021,Z)
+  if(grooves>0){
+    const poll=ease(.425,.547,H)
+    norm.lerp(pivot.set(X,.049+.028*poll,.067+.004*poll).normalize(),.886*grooves).normalize()
+  }
+  const ruff=ease(.314,.382,H)*ease(.452,.44,H)*ease(-.048,-.103,Z)*ease(-.172,-.148,Z)
+  if(ruff>0){
+    norm.lerp(pivot.set(X,-.017,Z+.068).normalize(),.947*ruff).normalize()
+  }
+  // Outer tips in the original poll have a few normals that face
+  // inward. Fade those into the tangent of the dome, keeping the fine
+  // vane texture and the exposed white facial skin around the eye.
+  const high=ease(.566,.584,H)
+  const crown=ease(.541,.565,H)*ease(-.17-.028*high,-.119-.032*high,Z)*ease(-.023,-.05,Z)
+  if(crown>0){
+    pivot.set(X+.0039,(H-.48)*.345,(Z+.131)*.49).normalize()
+    norm.lerp(pivot,crown*(.21+.769*ease(.887,.292,norm.dot(pivot)))).normalize()
+  }
   ns.push(norm.x,norm.y,norm.z)
   // Bone 1 owns the entire cranium, including the low recurved hook.
   // Source height is a poor proxy: the tip hangs below the jaw and
@@ -195,19 +238,36 @@ export function bindScan(src,b,detail){
   const cheek=ease(-.047,-.103,Z)
   const cranium=ease(.374,.451,H)*cheek
   const hard=Math.max(cranium,ease(.389,.429,H)*ease(-.123,-.163,Z))
-  const whead=Math.max(mix(head,ease(.628,.766,y),nape),mouth,hard)
-  const wleg=leg*(1-whead),wtail=tail*(1-whead-wleg)
-  const fw=ease(.038,.108,Math.abs(X))*ease(.335,.18,z)*(1-whead-wleg-wtail)
+  const dorsal=ease(.004,.117,ridge)*ease(-.207,-.164,length)*ease(.004,-.027,length)*ease(-.106,-.025,Z)
+  const sta=clamp((.013-length)/.205,0,1)
+  const arc=sta*ease(-.006,-.119,length)
+  const start=.256+.065*ease(-.166,.025,Z)
+  const end=.430+.024*clamp((Z+.164)/.058,0,1)+.978*clamp(Z+.106,0,.113)
+  let station=Math.pow(clamp((H-start)/(end-start),0,1),1.343)
+  station=mix(station,ease(0,1,station),.14)
+  const throat=ease(.235,.307,H)*ease(.024,-.057,length)*ease(.054,-.007,Z)
+  const rigid=Math.max(mix(head,ease(.628,.766,y),nape),mouth,hard)
+  const whead=mix(rigid,mix(station,arc,dorsal),throat)
+  // The wings no longer form part of this skin. The restored flanks
+  // follow the breast and scapula. Only the short rump rotates with
+  // the fan, weighted along its inclined axis rather than along Z.
+  const wleg=leg*(1-whead)
+  const wtail=ease(.113,.265,length)*ease(.061,.154,Z)*(1-whead-wleg)
   if(whead>.00001&&whead<.99999){
-   neckWeights(ids,weights,8,whead/(1-fw),1-fw,fw,X>=0?6:7)
+   const free=(.293-.192*ease(.008,.132,ridge))*ease(.213,.676,whead)
+   neckWeights(ids,weights,8,whead,1-free,free*(1-whead))
+   if(free>0){
+     weights[weights.length-1]=free*whead
+     ids[ids.length-1]=1
+   }
   }else if(whead>.00001){
    ids.push(1,0,0,0)
    weights.push(1,0,0,0)
   }else if(wleg>.00001&&Z<.146){
-   legSkin(ids,weights,X,H,Z,wleg,wtail,fw)
+   legSkin(ids,weights,X,H,Z,wleg,wtail,0)
   }else{
-   ids.push(0,X>=0?3:4,5,X>=0?6:7)
-   weights.push(Math.max(0,1-wleg-wtail-fw),wleg,wtail,fw)
+   ids.push(0,X>=0?3:4,5,0)
+   weights.push(Math.max(0,1-wleg-wtail),wleg,wtail,0)
   }
  }
  for(let [key,a,n] of [['position',pos,3],['normal',ns,3],['skinWeight',weights,4],['resting',natural,3]])geo.setAttribute(key,new T.Float32BufferAttribute(a,n))
@@ -225,12 +285,10 @@ export function bindScan(src,b,detail){
 function plumage(b,skin){
  const m=base.material.clone()
  m.metalness=.009;m.roughness=.77;m.normalScale.set(1.18,1.18)
- const molt=m.userData.molt={value:new T.Vector2()}
- m.customProgramCacheKey=()=> skin?'scarlet-18':'macaw18-ag'
+ m.customProgramCacheKey=()=>skin?'scarlet-flight-body':'ararauna-flight-body'
  m.onBeforeCompile=s=>{
-  s.uniforms.molt=molt
   s.vertexShader='attribute vec3 resting; varying vec3 birdP; varying vec3 birdLocal;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nbirdP=resting;birdLocal=position;')
-  s.fragmentShader='varying vec3 birdP; varying vec3 birdLocal;uniform vec2 molt;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  s.fragmentShader='varying vec3 birdP; varying vec3 birdLocal;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
    vec3 raw=diffuseColor.rgb;
    float crimson=smoothstep(.027,.18,raw.r-max(raw.g*1.87,raw.b*1.6));
    float tarsus=(1.-smoothstep(.28,.43,birdP.y))*(1.-smoothstep(.082,.18,birdP.z));
@@ -244,15 +302,6 @@ function plumage(b,skin){
    float shadow=.689+.182*smoothstep(.386,.495,birdP.y)+.068*depth-.15*throat;
    vec3 shade=vec3(shadow)*(1.+.15*(dark-.5));
    diffuseColor.rgb=mix(raw,reds*shade,crimson);
-   // In flight the shoulder coverts lift off the torso. Under them the
-   // flanks are scarlet, shading to dark blue at the base of the tail.
-   float flightSide=mix(molt.x,molt.y,smoothstep(-.057,.057,birdLocal.x));
-   float exposed=.177+.439*smoothstep(.105,.357,birdLocal.y)+.253*smoothstep(.01,.261,birdLocal.z);
-   float cover=smoothstep(exposed-.091,exposed+.094,flightSide)*smoothstep(.001,.062,max(raw.b*1.75,raw.g*2.46)-.22*raw.r)*(1.-smoothstep(.133,.29,birdP.z));
-   cover*=smoothstep(.226,.381,birdP.y)*(1.-smoothstep(.565,.63,birdP.y));
-   float lum=clamp(.83*max(raw.r,max(raw.b,raw.g))+.119*raw.g+.035,.07,1.);
-   vec3 contour=mix(vec3(.762,.015,.011),vec3(.019,.075,.302),smoothstep(.102,.153,birdP.z));
-   diffuseColor.rgb=mix(diffuseColor.rgb,contour*lum,cover);
    diffuseColor.rgb*=1.-.078*keratin+.039*rim;
    // Fine creases of the naked cheek radiating out from the eye. Using
    // rest-space coordinates prevents the pattern crawling with the blink.
@@ -264,14 +313,56 @@ function plumage(b,skin){
    float rings=orbit*(1610.-5520.*orbit)+sin(384.*cheek.x+cheek.y*66.)*.61+grain*.52;
    float wrinkles=pow(.5+.5*sin(rings),2.4);
    float closeup=1.-smoothstep(.0019,.0045,fwidth(orbit));
-   vec3 ivory=mix(raw,vec3(.968,.885,.818),.19)*vec3(1.,.97,.948);
-   ivory*=1.-closeup*wrinkles*vec3(.126,.273,.238);
+   vec3 ivory=mix(raw,vec3(.917,.875,.849),.266)*vec3(.972,.958,.944);
+   float hollow=1.-smoothstep(.011,.028,orbit);
+   ivory*=1.+closeup*(.032*grain-.033*hollow);
+   ivory*=1.-closeup*wrinkles*vec3(.19,.254,.229);
    diffuseColor.rgb=mix(diffuseColor.rgb,ivory,paper);
    float chinFold=smoothstep(.445,.459,birdLocal.y)*(1.-smoothstep(.464,.478,birdLocal.y))*(1.-smoothstep(-.154,-.118,birdLocal.z))*smoothstep(-.18,-.171,birdLocal.z);
    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.009,.009),chinFold*.95);
    float tip=smoothstep(.518,.553,birdLocal.y)*(1.-smoothstep(-.21,-.184,birdLocal.z));
    diffuseColor.rgb*=1.-tip*.201;
-   ${skin?'':blueMacaw}
+   // The culmen is pale at the crown. The lateral plates darken and
+   // lose saturation toward the ridge where they meet the black tip.
+   float ivoryPlate=smoothstep(.108,.37,min(raw.g,raw.b));
+   ivoryPlate*=smoothstep(.425,.462,birdLocal.y)*(1.-smoothstep(.532,.542,birdLocal.y));
+   ivoryPlate*=1.-smoothstep(-.214,-.192,birdLocal.z);
+   float age=smoothstep(.443,.521,birdLocal.y)*.086;
+   vec3 horn=raw*vec3(.936,.968,1.017)+vec3(.032,.026,.021);
+   horn*=.777+age+.125*smoothstep(-.256,-.226,birdLocal.z);
+   diffuseColor.rgb=mix(diffuseColor.rgb,horn,ivoryPlate*.824);
+   ${skin?scarletMantle:blueMacaw}
+   // The visible commissure follows the cutting edge of the lower bill.
+   // Dark mucosa rolls around the inner surface onto the far side.
+   float gouge=-birdLocal.z-.156;
+   float foldHeight=min(.5087,.4892+1.189*gouge);
+   float lipDepth=abs(birdLocal.x)+.548*(gouge-.021)+.00053*(1.-smoothstep(.009,.019,gouge));
+   float lining=smoothstep(-.014,-.002,gouge)*(1.-smoothstep(.023,.034,gouge));
+   lining*=1.-smoothstep(.0234,.0252,lipDepth);
+   lining*=1.-smoothstep(.0008,.0032,birdLocal.y-foldHeight);
+   lining*=smoothstep(.456,.477,birdLocal.y);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.019,.017,.016)*(1.+.118*grain*closeup),lining*.978);
+   // The short feathers at the brow emerge above the pale cere. Use a
+   // slightly uneven arched boundary instead of a horizontal colour band.
+   float temple=abs(birdLocal.x);
+   float hatched=sin(1288.*temple-257.*birdLocal.y)*cos(483.*temple+119.*birdLocal.z);
+   hatched*=1.-smoothstep(.0008,.0038,fwidth(temple));
+   float fringeEdge=.5398+.165*(birdLocal.z+.198)+.0074*(1.-smoothstep(.011,.026,temple))+.0011*hatched;
+   float forelock=smoothstep(fringeEdge-.0029,fringeEdge+.0024,birdLocal.y);
+   float browShade=smoothstep(.528,.537,birdLocal.y)*(1.-smoothstep(.551,.566,birdLocal.y));
+   browShade*=(1.-smoothstep(-.196,-.176,birdLocal.z))*smoothstep(-.217,-.201,birdLocal.z);
+   browShade*=max(smoothstep(.013,.022,temple),smoothstep(.543,.547,birdLocal.y));
+   vec3 baseBrow=${skin?'mix(vec3(.527,.361,.271),vec3(.614,.034,.022),smoothstep(.014,.028,temple))':'vec3(.566,.492,.417)'};
+   vec3 browDye=${skin?'vec3(.766,.011,.006)':'vec3(.014,.155,.029)'};
+   vec3 brow=mix(baseBrow,browDye,forelock)*(.907+.087*hatched+.126*raw.r);
+   diffuseColor.rgb=mix(diffuseColor.rgb,brow,browShade);
+   // The fine layer underneath the vanes shares their lightness. As the
+   // sparse LODs expose this surface there should be no change in exposure.
+   float baseS=.805*(birdLocal.z-.006)-.593*(birdLocal.y-.31);
+   float baseD=.593*(birdLocal.z-.006)+.805*(birdLocal.y-.31);
+   float mantle=smoothstep(-.16,-.052,baseS)*(1.-smoothstep(.164,.262,baseS));
+   mantle*=smoothstep(.089,.146,birdLocal.y)*smoothstep(-.119,-.002,baseD);
+   diffuseColor.rgb*=1.-mantle*${skin?'.134':'.126'};
    `)
   billFinish(s,true)
  }
@@ -334,12 +425,10 @@ export class Rig{
     return foot
   })
   this.fringe=down(model,this.skeleton,paint.map)
-  if(!skin){
-    downAzure(this.fringe,paint.userData.molt)
-    this.cheeks=cheekPlumes(skull,geo)
-  }
+  downTint(this.fringe,skin)
+  if(!skin)this.cheeks=cheekPlumes(skull,geo)
   this.steer=rectrices(this.tail,skin)
-  this.wings=[-1,1].map(s=>sails(this.root,b,s,span,skin))
+  this.wings=[-1,1].map(s=>sails(this.root,b,s,span,skin,this))
   this.eyes=[eyeSocket(skull,-1),eyeSocket(skull,1)]
   furrow(this)
   this.glance=[0,0,0];this.target=[0,0,0];this.next=0;this.blink=0
@@ -348,7 +437,6 @@ export class Rig{
  update(t,dt,fly,walk,fast,pitch,lean=0,gliding=0,landing=0,flight=null){
   let s=this.phase
   let {preen,nibble,restLeg,grip,balance,compression,stretch,m,support,step,beat,peck,call,dance,spread,air:lift,flare,tilt,bank,bob,wingPitch,thrust,q}=pose(this,t,dt,fly,walk,fast,pitch,lean,gliding,landing,flight)
-  this.model.material.userData.molt.value.set?.(ease(.18,.716,m.wings[0].open),ease(.18,.716,m.wings[1].open))
   this.trunk.rotation.set(tilt,m.pelvis,bank,'ZYX')
   const sway=bob*.608
   const crouch=(1-lift)*(.024+.013*grip-.023*peck+.006*this.walking)
@@ -372,7 +460,7 @@ export class Rig{
   present(this,this.care)
   tossAtBill(this)
   hookBill(this)
-  neckPose(this.vertebrae,this.head,.614,m.puff+.438*m.nap)
+  neckPose(this.vertebrae,this.head,.614,m.puff+.438*m.nap,this.pose,true)
   const y0=m.cling.delta.y/this.root.scale.y+.235+.076*Math.cos(tilt)-.006*Math.sin(tilt)-crouch
   const z0=m.cling.delta.z/this.root.scale.z+.076*Math.sin(tilt)+.006*Math.cos(tilt)+.614*m.translate
   this.jaw.rotation.x=-Math.max(.842*this.pose.load.gape,.343*this.pose.mood.gasp+.521*m.yawn+.341*m.cling.gape+call*(.56+.145*Math.sin(t*33))+peck*.39+.12*dance+.265*preen*nibble+.256*(this.duet?.nibble||0)+(this.care?.gape||0)+.832*(this.nut?.gape||0))
@@ -382,9 +470,9 @@ export class Rig{
    // The scan indexes the positive side first. The moving feathers use
    // negative first, so pair the matching shoulder and foot explicitly.
    const w=this.wings[i],leg=this.feet[1-i],fold=this.folds[1-i]
-   const {x,z,lift:rise,rest,extend,tuck,toe,point,toeKick:kick,airReach,crosswind,airPitch}=m.legs[i],wing=m.wings[i]
+   const {x,z,lift:rise,rest,extend,poseTuck,toe,point,toeKick:kick,airReach,crosswind,airPitch}=m.legs[i],wing=m.wings[i]
    const base=leg.userData.rest,hold=m.legs[i].hold
-   const scale=1-.138*tuck-.071*rest-.039*hold
+   const scale=1-.138*poseTuck-.071*rest-.039*hold
    ankle.set((i?1:-1)*macawStance*(1-.513*rest)+.077*x,
      .608*m.hop+.046*rise+.118*rest+.064*extend+.017*point+.013*kick,
      .612*z+.014*rest+.102*extend-.092*point+.075*kick)
@@ -402,17 +490,14 @@ export class Rig{
      .sub(heel.set(0,-base.y*scale,0).applyQuaternion(planted))
    hidden.set(base.x*.843+.017*crosswind,base.y+.029-.024*airReach,.005-.041*airReach)
    foldedLeg.setFromAxisAngle(cross,-.854+airPitch)
-   leg.quaternion.copy(planted).slerp(foldedLeg,tuck)
-   leg.position.copy(ankle).lerp(hidden,tuck)
+   leg.quaternion.copy(planted).slerp(foldedLeg,poseTuck)
+   leg.position.copy(ankle).lerp(hidden,poseTuck)
    leg.scale.setScalar(scale)
+   sweepAnkle(this,leg,i?1:-1,m.legs[i])
    scanHock(leg,this.calves[i],this.ankles[i],i?1:-1,m.legs[i],inv,this.pasterns[i],this.tights[i])
    clutch(this.digits[i],m.legs[i],mix(support,.008,Math.max(hold,m.cling.weight)),this.root.scale.z*scale)
    const slide=wing.open,retract=ease(.239,.652,slide)
    const part=Math.sin(Math.PI*retract)
-   fold.rotation.z=(i?-1:1)*(.081*wing.puff+.101*wing.brush-.134*part)
-   fold.scale.set(1-retract*.689+.084*wing.puff,1-retract*.077,1-retract*.263)
-   fold.position.x=fold.userData.rest.x*(1-.424*retract+.183*part+.128*wing.puff+.043*wing.shiver+.149*wing.brush)
-   fold.position.z=fold.userData.rest.z-.009*wing.brush
    w.update(this.clock,slide,lift,wingPitch,bank,sway,this.glide,y0,z0,flare,wing)
   }
   flutter(this,t,dt,this.pose.care)

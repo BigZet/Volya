@@ -4,14 +4,14 @@ import {C,grid,mat,mesh,TAU,canvasTex,tex,rng} from './geo'
 import {clamp} from './shared'
 
 const irisColours=[
- ['#765b42','#b9a170','#e8d49a','#564834'],
+ ['#7c715d','#cfbf9a','#f0e2b9','#65563e'],
  ['#241712','#3d251a','#613622','#231a1b'],
  ['#211515','#321e19','#4e2f20','#1e1719'],
  ['#947448','#d6bb81','#e8ddae','#635746'],
  ['#301c18','#432923','#583822','#211b1b']
 ]
 const corneas=new Map()
-const lids=[0xd3b5a4,0xdacdc1,0xecc5a5,0xcac1b2,0xa9bbc2]
+const lids=[0xe4cdb9,0xdacdc1,0xecc5a5,0xcac1b2,0xa9bbc2]
 const aperture=[.509,.744,.762,.474,.713]
 
 // A radial stroma in a shared atlas. Pupil contraction remaps the iris

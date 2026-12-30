@@ -7,6 +7,7 @@ import {strideLength,boundWeight} from './gait'
 const {sin,cos,atan2,PI,min,max,abs,hypot}=Math
 const {damp,lerp,smoothstep:ease}=MathUtils
 const circle=2*PI
+const footSpeed=[.843,.934,1,.892,.874,1]
 const advance=[.061,.026,.034,.029,.03,.021]
 const pelvis=[.101,.082,.088,.079,.084,0]
 const wrap=u=>u-Math.floor(u)
@@ -194,7 +195,7 @@ function place(leg,a,k,gait,stance,pivot,rail){
 // turn the bird over the toes but cannot drag them across the floor.
 function plantForLaunch(leg,gait,b,k){
  const t=gait.wind,side=sideUnit[b],depth=deepUnit[b],foot=k*ankle[b]
- if(t<.218||leg.lastWX==null){
+ if(t<(b===5?.218:.042)||leg.lastWX==null){
    leg.plant=null
    return false
  }
@@ -207,8 +208,9 @@ function plantForLaunch(leg,gait,b,k){
    const u=(x*c-z*s-foot)/side,v=(z*c+x*s)/depth
    const keep=leg.pinned&&k*u>-.702&&abs(u)<1.207&&abs(v)<.192
    const lead=leg.lastLift>.073||gait.bounding>.54
-   const from=max(.137,t-q*(lead?.863:.249)),to=lead?.719:.826
-   const target=(.843-t)*.926/q
+   const from=b===5?max(.137,t-q*(lead?.863:.249)):max(0,t-q*(lead?.92:.326))
+   const to=b===5?(lead?.719:.826):.844
+   const target=b===5?(.843-t)*.926/q:(.848-t)*.901/q
    const dx1=keep?0:foot*c+gait.runDX*target-dx
    const dz1=keep?0:-foot*s+gait.runDZ*target-dz
    const lift=keep?0:clamp(hypot(dx1,dz1)/height[b]*2.33,.293,.856)
@@ -216,11 +218,14 @@ function plantForLaunch(leg,gait,b,k){
     startLift:leg.lastLift,startToe:leg.lastToe,startYaw:leg.lastYaw}
  }
  const phase=(arc.keep||t+gait.windStep>=.999)?1:clamp((t-arc.from)/max(.001,arc.to-arc.from),0,1)
- const shift=ease(phase,.084,.916)
+ // Clear the loaded foot early. A late start makes the ankle cover
+ // almost a whole stride during the last two frames of the crouch.
+ const travel=phase*(.119+phase*(2.762-1.881*phase))
+ const shift=b===5?ease(phase,.084,.916):lerp(travel*ease(phase,.042,.148),1,ease(phase,.839,.944))
  const a=arc.x+arc.dx*shift,bx=arc.z+arc.dz*shift
  const dx=a-gait.x,dz=bx-gait.z
  leg.x=(dx*c-dz*s-foot)/side;leg.z=(dz*c+dx*s)/depth
- leg.lift=arc.startLift*(1-shift)+sin(PI*phase)*arc.lift*(1-.573*arc.startLift)
+ leg.lift=arc.startLift*(1-shift)+sin(PI*phase)**(b===5?1:1.101)*arc.lift*(1-.573*arc.startLift)
  leg.toe=arc.startToe*(1-shift)+.237*sin(2*PI*phase)*arc.lift
  leg.yaw=arc.startYaw*(1-shift)
  leg.curl=.167*leg.lift
@@ -344,7 +349,7 @@ export function stride(a,dt,flight,steps,across,along,rate,air,grip,reach,fast,l
  const toeOff=steps*bound*ease(u,coast,1)
  // On a committed approach the pads, not the folded toes, meet the
  // branch. Keep them extended through the first frame after touchdown.
- if(a.inAir)gait.openForLanding=flight?.landingTime<.079&&m.surf<.2
+ if(a.inAir)gait.openForLanding=flight?.landingTime<.079&&m.surf<.2&&(b===5||!flight.surf)
  const flex=gait.openForLanding?(a.inAir?ease(flight.landingTime,.008,.079):0):1
  const tucked=air*(1-reach)*(1-.949*m.push)*flex
  const reachOut=air*reach
@@ -383,7 +388,7 @@ export function stride(a,dt,flight,steps,across,along,rate,air,grip,reach,fast,l
   leg.hold=0
   leg.loadRadius=0
   leg.scratch=0
-  leg.ceiling=leg.wall=0
+  leg.ceiling=leg.wall=leg.barRadius=leg.barLift=leg.barSpin=0
   leg.x=clamp(side/sideUnit[b],k>0?-.772:-1.683,k>0?1.683:.772)+k*.118*lift*steps
   leg.z=clamp(dz/deepUnit[b],-.196,.196)
   leg.swing=k*leg.lift
@@ -421,13 +426,30 @@ export function stride(a,dt,flight,steps,across,along,rate,air,grip,reach,fast,l
  return step
 }
 
+function limitSweep(l,dt,speed,eta){
+ // A floor ray can lose its shelf, or signal water contact at once.
+ // Allow each leg enough time to sweep clear of the lower abdomen.
+ // A genuine impact deadline always takes priority.
+ const fraction=eta==null?0:dt/max(dt,eta-.009)
+ const move=max(dt*8.46*speed,l.previousTuck*fraction)
+ const reach=max(dt*10.4*speed,l.previousPoint*fraction)
+ const curl=max(dt*11.3*speed,l.previousGrip*fraction)
+ l.tuck=clamp(l.tuck,l.previousTuck-move,l.previousTuck+move)
+ l.point=clamp(l.point,l.previousPoint-reach,l.previousPoint+reach)
+ l.curl=clamp(l.curl,l.previousGrip-curl,l.previousGrip+curl)
+}
+
 // A dry perch has to come out of the closed fist before the leg can
 // trail behind the bird. The two rear digits unload slightly earlier.
 // Retraction follows the first stroke, with the feet responding to air
 // pressure and roll below the centre of mass, independently of the tail.
 export function flightFeet(a,flight,weather,m,dt){
  const r=a.transfer,g=a.footCycle,b=a.b,flow=r.flow
- const air=a.inAir&&!a.tricks.hop&&!m.cling.weight&&!a.tricks.ceiling
+ // The wall and ceiling weights decay during the first few strokes.
+ // Start the folding clock at release. A fractional remnant of contact
+ // must not start a second take-off when it finally drops to zero.
+ const hanging=max(m.cling.weight||0,a.tricks.ceiling||0)
+ const air=a.inAir&&!a.tricks.hop&&(b!==5||!hanging)
  const time=g.aloft=air?(g.aloft||0)+dt:0
  const speed=flow.speed||1,phase=a.clock
  const power=(1-(a.glide||0))*(flow.hold??1)
@@ -450,16 +472,42 @@ export function flightFeet(a,flight,weather,m,dt){
  const weight=ease(time,.05/speed,.156/speed)*(1-.91*m.surf)
  const wind=r.windup
  const eta=flight?.landingTime??2
- const aiming=air&&m.surf<.029&&eta<.247&&flight.supportRadius>0
+ const rod=flight?.supportRadius>0
+ const girth=rod?ease(flight.supportRadius,.004,.021):0
+ const first=.266+.022*girth
+ const aiming=air&&!hanging&&m.surf<.029&&eta<.247&&rod
+ const settle=air&&!hanging&&m.surf<.029&&eta<.221&&!rod&&b!==5&&flight?.clearance<.438
+ const bias=sin(1.71*(a.phase||0)+.536)
  const meet=aiming?(1-ease(eta,.113,.246))*ease(eta,.002,.058):0
  const retreat=air&&a.sway?.retreat
+ // A short hop has no cruise interval. Start opening again while the
+ // feet still trail, instead of snapping both legs all the way up.
+ const strideTime=time*speed
+ const transit=air&&rod?ease((time+eta)*footSpeed[b],.195,.438):1
+ const springing=air&&r.departing&&b!==5&&!retreat
+ const leave=springing?ease(strideTime,.003,.065):1
  for(let j=0;j<2;j++){
    const k=j?1:-1,l=m.legs[j]
    // Clear the rear nail as the pad passes over the perch. The toes
    // fan first, extend forward, then settle almost normal to the bark.
+   if(air&&b!==5&&!retreat&&!hanging){
+     l.tuck*=leave*(.31+.69*transit)
+     if(aiming)l.tuck=min(l.tuck,ease(eta,.047,.227))
+     l.curl*=(.097+.903*leave)*(.37+.63*transit)
+     l.point*=.742+.258*transit
+   }
+   if(settle&&!retreat){
+     // A shallow floor prediction is updated at a lower frequency than
+     // the pose. Ease the reach back before touchdown, never through it.
+     const t=eta*footSpeed[b]
+     if(r.footClear>.0001)l.point*=ease(t,.019,.106)/r.footClear
+     l.tuck*=ease(t,.016,.072)
+     l.curl*=ease(t,.019,.103)
+   }
    if(meet>0){
-     l.lift+=meet*(.512+.251*abs(flight.grade||0))
+     l.lift+=meet*((b===5?.512:.451)+.251*abs(flight.grade||0))
      l.curl*=1-.792*meet
+     if(b!==5&&r.footClear>.0001)l.point*=ease(eta,.003,.084)/r.footClear
    }
    if(retreat&&l.flare){
      // Carry the foot past a missed landing in one sweep. Retracting
@@ -475,6 +523,10 @@ export function flightFeet(a,flight,weather,m,dt){
      from.point=l.point;from.reach=l.reach
      from.curl=l.curl;from.tuck=l.tuck;from.lift=l.lift
    }
+   if(air&&!rod&&!hanging&&!retreat&&b!==5&&l.previousTuck!=null){
+     limitSweep(l,dt,speed,!flight?.surf&&eta<.135?eta:null)
+   }
+   l.previousTuck=air?l.tuck:null;l.previousPoint=l.point;l.previousGrip=l.curl
    if(!air){
      l.runOut=!!(wind&&g.active)
      if(l.runOut){
@@ -490,14 +542,55 @@ export function flightFeet(a,flight,weather,m,dt){
      if(!last)l.runOut=false
    }
    l.peel=g.rail?ease(wind,.523,.993):0
-   l.toeKick=l.kick*(air?1-Math.exp(-41*time*speed):1)
+   l.toeKick=l.kick*(air?(b===5?1-Math.exp(-41*time*speed):ease(time*speed,.001,.083)):1)
    if(retreat?.rebound)l.toeKick*=ease(retreat.age,0,.068)
    const flex=weight*(1-l.hold)*(1-(l.wall||0))
-   const drag=k*clamp(.268*g.sweep+.131*glance+.067*weather.ripple+.107*weather.across,-.389,.389)
+   const drag=k*clamp((b===5?0:.027*bias)+.268*g.sweep+.131*glance+.067*weather.ripple+.107*weather.across,-.389,.389)
    const edge=clamp(g.airReach+drag,-.192,1.196)
    l.airReach=edge*flex
    l.crosswind=flex*g.drift
    l.airPitch=flex*(.19*edge-.114*press+.052*beat+.078*weather.back)
+   // A resting or occupied foot retains its own pose. Only the free
+   // part of the movement follows the airflow under the tail.
+   const free=b===5||!air?0:clamp(1-max(l.hold,l.wall,l.ceiling),0,1)
+   l.hockDt=dt
+   l.poseTuck=l.tuck*(1-free)
+   l.flightTuck=free*l.tuck
+   l.trailHock=free*ease(l.tuck,.047,.459)
+   const ready=ease(strideTime+k*.006*bias,.026,.173)
+   const timing=eta*footSpeed[b]+k*.0032*bias
+   const closed=settle?ease(timing,.058,.143):eta<.254?ease(timing,.042,.137):1
+   let claw=free*(1-m.surf)*ready*closed*(.407+.593*transit)
+   if(air&&!rod&&!retreat&&b!==5){
+     const prior=l.airClasp||0
+     claw=clamp(claw,prior-dt*min(21.6,18*speed),prior+dt*11*speed)
+   }
+   l.airClasp=retreat?.rebound?claw*ease(retreat.age,.054,.181):
+     retreat?lerp(claw,l.previousClasp||0,retreat.retain):claw
+   if(!retreat)l.previousClasp=claw
+   // In the last few frames the pads start to pre-shape, independently
+   // of the wing. Contact wraps the toes first, then the nail tips seat.
+   l.wrapping=0
+   if(aiming&&free&&eta<.067){
+     const close=1-ease(timing,.002,.051)
+     l.curl=lerp(l.curl,first,close)
+   }else if(!air&&flight?.perch&&rod&&l.arrivalRadius&&b!==5&&!g.active&&!r.windup&&
+           !l.hold&&!l.extend&&!l.rest&&!l.wall&&!l.ceiling&&a.landingAge<.192){
+     // One foot leads by a few ms. A thin wire takes more travel
+     // around the underside and starts spreading the long toes sooner.
+     const age=(a.landingAge-k*.00146*bias)*footSpeed[b]
+     const press=ease(age,-.005,.057-.024*girth)
+     const grip=first+(.866-first)*press+.134*ease(age,.032,.157)
+     l.curl=lerp(grip,l.curl,ease(age,.145,.16))
+     l.wrapping=2.617*l.curl*(1-l.curl)
+   }
+   if(aiming){
+     l.arrivalCurl=l.curl
+     l.arrivalRadius=a.support
+   }else if(retreat?.rebound&&l.arrivalRadius&&b!==5){
+     const retained=1-ease(retreat.age,.002,.079)
+     l.curl=lerp(l.curl,min(1,l.arrivalCurl*a.support/l.arrivalRadius),retained)
+   }else if(air||!flight?.perch||!rod||a.landingAge>.195)l.arrivalRadius=0
    l.relax=flex*ease(l.tuck,.327,.974)*clamp(.191*edge+.043*gustLoad-.032*beat,0,.331)
  }
 }

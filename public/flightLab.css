@@ -338,6 +338,9 @@
 #flightLabDock .flConditions{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:17px 0}
 #flightLabDock .flConditions .flButton{flex-direction:column;min-height:70px;font-size:13px;padding:9px 5px}
 #flightLabDock .flConditions svg{width:24px;height:24px}
+@media(min-width:650px){
+ #flightLabDock .flConditions .flButton:nth-child(n+9){grid-column:span 2;flex-direction:row;min-height:44px}
+}
 #flightLabDock :is(.flConditions,.flStrength,.flPilot) .flButton:not(.picked){background:var(--flSoft);border-color:var(--flRule)}
 #flightLabDock :is(.flConditions,.flStrength) .flButton:hover{border-color:#ffeab35b;background:#ffca7917;color:var(--flAmber)}
 #flightLabDock .flStrength{gap:5px;justify-content:space-between}

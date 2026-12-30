@@ -26,7 +26,7 @@ export function exposure(g,p){
  q.back=(flow.x*z+flow.z*x)*.236
  q.speed=hypot(q.across,q.back)
  q.rain=zone?clamp(g.world?.rainAt?.(at)??g.world?.rain??0,0,1):0
- q.wake=local?f.slipstream||0:0
+ q.wake=local?f.wake?.strength||0:0
  q.rise=flow.y*.517
  if(zone){
    const currents=f.thermals||(zone===1?vortex:null)

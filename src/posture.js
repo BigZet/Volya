@@ -14,7 +14,8 @@ import {scrabble} from './clingPose'
 import {manner} from './manner'
 import {stride,flightFeet} from './footwork'
 import {legSettle} from './hock'
-import {transfer,attitudes,lineOfSight} from './airPose'
+import {transfer,attitudes} from './airPose'
+import {stabilizeGaze} from './airGaze'
 import {greetSteps} from './duetPose'
 import {activity,careMotions,comfort} from './care'
 
@@ -73,7 +74,10 @@ export function pose(a,t,dt,fly,walk,fast,pitch,lean,gliding,landing,flight){
  const radius=flight?.supportRadius
  const measured=radius>.001?radius:.022
  const support=move(a,'support',measured,22,dt,measured)
- const slide=move(a,'glide',Math.max(gliding,!fly?settling*.87:0),flight?22:8.6,dt)
+ // A simulated catch already has a continuous, phase-locked envelope.
+ // Filtering it again can erase most of the first lift of a small wing.
+ const controlled=fly&&Number.isFinite(flight?.strokeForce)&&Number.isFinite(flight?.rate)
+ const slide=controlled?(a.glide=gliding):move(a,'glide',Math.max(gliding,!fly?settling*.87:0),flight?22:8.6,dt)
  const perched=!h.riding&&!!(!flight||flight.perch&&radius!==0||h.ceiling>.34)&&!fly&&!h.hop
  const grip=move(a,'grip',perched?1:h.ceiling,perched?42:27,dt,perched?1:0)
  const steps=move(a,'walking',walk&&!fly?1:0,21,dt)*(h.busy?0:1)
@@ -190,9 +194,11 @@ export function pose(a,t,dt,fly,walk,fast,pitch,lean,gliding,landing,flight){
  const desired=(.213+.197*air)*load.aim*look+(1-air)*(.41*look*(1-.839*peck)+.028*breath-.103*balance-.069*steps+.052*scanning)+air*(attitude*.54+look*.19-.26+.076*flare)
  const up=clamp(desired-tilt,-.576,.928)+tilt
  const nod=lerp(up,gaze?.pitch||0,meet)+a.glance[0]*.84+call*.168+beat*(b===4?.31:.127)+m.nod+care.nod-.261*m.nap-peck*(.991-.65*air)
- const saccade=lineOfSight(a,r,flight,air,turn,dt)
- const yaw=clamp(weather.look+.083*weather.toss+(juggle?.sideTurn||0)+mood.yaw+saccade+(1-mood.focus)*lerp(turn*(1-.83*preen),gaze?.yaw||0,meet)+a.glance[1]-.21*m.helloWing+.128*m.greet-.061*m.shiver+(.745+.186*m.nap)*m.tuck+.236*m.unfold+care.turn,-1.117,1.218)
- const roll=-.073*restLeg+meet*(gaze?.roll||0)+bank*(.155+.091*air)+a.glance[2]+.027*sin(t*2+s)+m.tilt+.283*love+care.roll
+ const yaw=clamp(weather.look+.083*weather.toss+(juggle?.sideTurn||0)+mood.yaw+(1-mood.focus)*lerp(turn*(1-.83*preen),gaze?.yaw||0,meet)+a.glance[1]-.21*m.helloWing+.128*m.greet-.061*m.shiver+(.745+.186*m.nap)*m.tuck+.236*m.unfold+care.turn,-1.117,1.218)
+ // Keep the horizon steady under a bank or a gust. Retain the little
+ // sideways tilt of a curious bird only when settled on its feet.
+ const levelEye=b<5?air:0
+ const roll=-.073*restLeg+meet*(gaze?.roll||0)+bank*lerp(.155,b<5?.095:.246,air)+a.glance[2]+.027*sin(t*2+s)*(1-levelEye)+m.tilt+.283*love+care.roll
  const pose=a.pose??(a.pose={q:new T.Quaternion(),ready:false})
  const q=pose.q
  if(wall){
@@ -232,7 +238,9 @@ export function pose(a,t,dt,fly,walk,fast,pitch,lean,gliding,landing,flight){
  if(clean&&b!==5)target.slerp(clean.q,preen)
  if(a.scratch&&b!==5)target.slerp(a.scratch.q,m.itch)
  // Avoid a kink on cross-fades between emotes and abrupt landing.
- const maxAngle=lerp(1.297+.847*preen+.399*m.doze,.964,air)
+ // Reserve some cervical travel for watching the inside of a bank.
+ const reachInTurn=b<5?(b===0?.161:.204)*smoothstep(abs(bank),.15,.84)*(1-r.arrival)*(1-abs(r.twist)):0
+ const maxAngle=lerp(1.297+.847*preen+.399*m.doze,.964+reachInTurn,air)
  const len=2*Math.acos(Math.min(1,Math.abs(target.w)))
  if(len>maxAngle)target.slerp(inverse.identity(),1-maxAngle/len)
  if(!pose.ready){pose.ready=true;q.copy(target)}
@@ -243,6 +251,7 @@ export function pose(a,t,dt,fly,walk,fast,pitch,lean,gliding,landing,flight){
    const response=1-.354*load.weight+.667*load.motion
    const omega=(fly?10.94:peck>.01?14.79:8.61)*response
    q.slerp(target,min(1-exp(-(fly?19:25)*response*dt),omega*dt/max(.00001,angle)))
+   stabilizeGaze(a,flight,air,dt,target,maxAngle)
    const shift=prev.angleTo(q)
    if(shift>omega*dt)q.slerp(prev,1-omega*dt/shift)
  }
