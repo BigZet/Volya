@@ -212,7 +212,7 @@ function changeZone(r,to=r.s.zone+1,destination=null){
  hook('zone',r,from,to);s.depart=0;s.ready={};progress.progress(r);rewardHats(r)
  let i=0
  for(const p of r.list.values()){
-  spawn(p,s.zone,i++);p.cool=0
+  spawn(p,s.zone,i++);p.cool=0;p.ws.posesUntil=0
   const placed=destination?.id===p.id
   if(placed){p.p=destination.pos.slice();p.rot=destination.rot.slice()}
   send(p.ws,{t:'zone',s,p:p.p,rot:placed?p.rot:undefined,testJump:destination?true:undefined,time:Date.now()})
@@ -377,6 +377,9 @@ function handle(r,p,m){
  if(m.t==='move'){
   let a=m.a
   if(m.zone!==s.zone||!Array.isArray(a)||a.length!==6||!a.every(Number.isFinite))return
+  // Even the slowest active camera (the replay viewer) reports every
+  // 350 ms. Allow a short stall, then drop unsent frames until it wakes.
+  p.ws.posesUntil=now+2400
   p.sampleAt=sourceFrame(p,m.phaseAt,now,s.zone)
   progress.movement(p,now,a,a[5]|0)
   p.p=[clamp(a[0],-160,160),clamp(a[1],0,110),clamp(a[2],-200,180)]
@@ -479,7 +482,11 @@ setInterval(()=>{
    // original 59 fields. Keep its wing pose usable in mixed sessions.
    const people=peers.map(p=>[p.id,...p.p,...p.rot,p.flags,
     legacy&&p.motion?.length>59?p.motion.slice(0,59):p.motion,p.sampleAt||0])
-   all(r,{t:'frame',at:now,zone:r.s.zone,people})
+   // The first valid move is sent after the local scene has been drawn.
+   // Until then this socket only needs the roster and reliable events.
+   // Do not queue 20 Hz wing poses behind a slow shader compilation.
+   const frame={t:'frame',at:now,zone:r.s.zone,people}
+   for(const p of peers)if(p.ws.posesUntil>now)send(p.ws,frame)
   }
  }
 },50)

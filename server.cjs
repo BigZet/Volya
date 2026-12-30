@@ -42502,6 +42502,7 @@ function changeZone(r3, to = r3.s.zone + 1, destination = null) {
   for (const p of r3.list.values()) {
     spawn(p, s.zone, i++);
     p.cool = 0;
+    p.ws.posesUntil = 0;
     const placed = destination?.id === p.id;
     if (placed) {
       p.p = destination.pos.slice();
@@ -42797,6 +42798,7 @@ function handle(r3, p, m) {
   if (m.t === "move") {
     let a = m.a;
     if (m.zone !== s.zone || !Array.isArray(a) || a.length !== 6 || !a.every(Number.isFinite)) return;
+    p.ws.posesUntil = now + 2400;
     p.sampleAt = sourceFrame2(p, m.phaseAt, now, s.zone);
     progress2.movement(p, now, a, a[5] | 0);
     p.p = [clamp9(a[0], -160, 160), clamp9(a[1], 0, 110), clamp9(a[2], -200, 180)];
@@ -42940,7 +42942,8 @@ setInterval(() => {
         legacy && p.motion?.length > 59 ? p.motion.slice(0, 59) : p.motion,
         p.sampleAt || 0
       ]);
-      all(r3, { t: "frame", at: now, zone: r3.s.zone, people });
+      const frame = { t: "frame", at: now, zone: r3.s.zone, people };
+      for (const p of peers) if (p.ws.posesUntil > now) send(p.ws, frame);
     }
   }
 }, 50);
